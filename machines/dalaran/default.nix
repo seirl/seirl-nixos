@@ -13,6 +13,7 @@
 
   my.roles.gaming.enable = true;
   my.roles.graphical.enable = true;
+  services.xserver.dpi = 109;
   my.roles.nvidia.enable = true;
   my.roles.nvidia.enableCuda = true;
   my.roles.samba_server.enable = true;
