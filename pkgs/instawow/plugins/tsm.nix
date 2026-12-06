@@ -14,17 +14,21 @@ python3.pkgs.buildPythonPackage rec {
   pythonRemoveDeps = [
     "instawow" # Reverse the dependency
   ];
-  doCheck = false; # tests require dependencies
-
-  nativeBuildInputs = with python3.pkgs; [ setuptools ];
-  propagatedBuildInputs = (with python3.pkgs; [
-    aiohttp
-    click
-    loguru
-  ]);
 
   pyproject = true;
   build-system = [ python3.pkgs.setuptools ];
+
+  dependencies = with python3.pkgs; [
+    aiohttp
+    click
+    loguru
+    python-socketio
+  ];
+
+  nativeCheckInputs = [
+    python3.pkgs.unittestCheckHook
+    (python3.pkgs.toPythonModule instawow)
+  ];
 
   meta = with lib; {
     homepage = "https://github.com/seirl/instawow-tsm";
