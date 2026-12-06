@@ -2,13 +2,13 @@
 
 let
   cfg = config.my.home.gaming;
-  winePkg = pkgs.wineWow64Packages.staging;
+  umuRun = "${pkgs.umu-launcher}/bin/umu-run";
+  protonPath = pkgs.proton-ge-bin.steamcompattool;
 
   wowSharedPath = "${config.xdg.dataHome}/wineprograms/World of Warcraft";
   wowWinePrefix = "${config.xdg.dataHome}/wineprefixes/wow";
-  wowPath = "${wowWinePrefix}/drive_c/Program Files (x86)/World of Warcraft";
   wowFlavor = "retail";
-  wowAddonDir = "${wowPath}/_${wowFlavor}_/Interface/AddOns";
+  wowAddonDir = "${wowSharedPath}/_${wowFlavor}_/Interface/AddOns";
   wowBackupScript = "${config.home.homeDirectory}/wow-config/sync.sh";
 
   bnetSharedPath = "${config.xdg.dataHome}/wineprograms/Battle.net";
@@ -16,42 +16,27 @@ let
   bnetWowPath = "${bnetWinePrefix}/drive_c/Program Files (x86)/World of Warcraft";
   bnetPath = "${bnetWinePrefix}/drive_c/Program Files (x86)/Battle.net";
 
-  wowWineWrapper = (pkgs.writeShellScriptBin "wow-wine-wrapper" ''
+  runBnet = exe: ''
     set -e
-    export WINEARCH=win64
-    export WINEESYNC=1
-    export WINEPREFIX="${wowWinePrefix}"
-    ${pkgs.winetricks}/bin/winetricks dxvk
-    mkdir -p "${wowSharedPath}"
-    mkdir -p "$( dirname "${wowPath}" )"
-    ln -sfn "${wowSharedPath}" "${wowPath}"
-    exec "$@"
-  '');
-
-  bnetWineWrapper = (pkgs.writeShellScriptBin "battlenet-wine-wrapper" ''
-    set -e
-    export WINEARCH=win64
-    export WINEESYNC=1
-    export WINEPREFIX="${bnetWinePrefix}"
-    ${pkgs.winetricks}/bin/winetricks dxvk
-    ${pkgs.winetricks}/bin/winetricks corefonts
-    mkdir -p "${bnetSharedPath}"
-    mkdir -p "${wowSharedPath}"
-    mkdir -p "$( dirname "${bnetPath}" )"
-    mkdir -p "$( dirname "${bnetWowPath}" )"
+    if [ ! -d "${bnetWinePrefix}/drive_c/windows" ]; then
+      WINEPREFIX="${bnetWinePrefix}" \
+        PROTONPATH="${protonPath}" \
+        STORE="battlenet" \
+        GAMEID="umu-default" \
+        ${umuRun} ""
+    fi
+    mkdir -p "${bnetSharedPath}" "${wowSharedPath}" "$(dirname "${bnetPath}")" "${bnetWowPath}"
     ln -sfn "${bnetSharedPath}" "${bnetPath}"
-    mkdir -p "${bnetWowPath}"
-    mountpoint -q "${bnetWowPath}" ||
-        ${pkgs.bindfs}/bin/bindfs --no-allow-other "${wowSharedPath}" "${bnetWowPath}"
-    trap 'sleep 2 && fusermount -u "${bnetWowPath}"' EXIT INT TERM
-    command "$@"
-  '');
-
-  wowStartScript = (pkgs.writeShellScriptBin "wow-start-script" ''
-    ${wowBackupScript}
-    trap '${wowBackupScript}' EXIT INT TERM
-    ${winePkg}/bin/wine "${wowPath}/_${wowFlavor}_/Wow.exe"
-  '');
+    exec ${pkgs.bubblewrap}/bin/bwrap \
+      --dev-bind / / \
+      --bind "${wowSharedPath}" "${bnetWowPath}" \
+      -- env \
+        WINEPREFIX="${bnetWinePrefix}" \
+        PROTONPATH="${protonPath}" \
+        STORE="battlenet" \
+        GAMEID="umu-default" \
+        ${umuRun} ${exe}
+  '';
 in
 {
   options = {
@@ -99,17 +84,23 @@ in
 
     home.packages = [
       (pkgs.writeShellScriptBin "wow" ''
-        ${wowWineWrapper}/bin/wow-wine-wrapper ${wowStartScript}/bin/wow-start-script
+        set -e
+        ${wowBackupScript}
+        trap '${wowBackupScript}' EXIT INT TERM
+        WINEPREFIX="${wowWinePrefix}" \
+          PROTONPATH="${protonPath}" \
+          GAMEID="0" \
+          ${umuRun} "${wowSharedPath}/_${wowFlavor}_/Wow.exe"
       '')
 
-      (pkgs.writeShellScriptBin "battlenet" ''
-        ${bnetWineWrapper}/bin/battlenet-wine-wrapper ${winePkg}/bin/wine "${bnetPath}/Battle.net.exe"
-      '')
+      (pkgs.writeShellScriptBin "battlenet" (runBnet ''"${bnetPath}/Battle.net Launcher.exe" --disable-gpu''))
 
       (pkgs.writeShellScriptBin "battlenet-setup" ''
-        bnet_setup=$( mktemp --tmpdir Battle.net-Setup.XXXXXXXXXX.exe )
+        set -e
+        mkdir -p "${config.xdg.cacheHome}"
+        bnet_setup="${config.xdg.cacheHome}/Battle.net-Setup.exe"
         ${pkgs.wget}/bin/wget -O "$bnet_setup" 'https://downloader.battle.net/download/getInstaller?os=win&installer=Battle.net-Setup.exe'
-        ${bnetWineWrapper}/bin/battlenet-wine-wrapper ${winePkg}/bin/wine "$bnet_setup"
+        ${runBnet ''"$bnet_setup"''}
       '')
 
       (pkgs.writeShellScriptBin "satisfactory" ''
