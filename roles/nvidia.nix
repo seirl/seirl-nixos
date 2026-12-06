@@ -11,7 +11,7 @@ in
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages = lib.mkMerge [
-      (lib.mkIf cfg.enableCuda [ pkgs.nvtopPackages.nvidia ])
+      (lib.mkIf cfg.enableCuda [ pkgs.nvtop ])
     ];
     services.xserver.videoDrivers = [ "nvidia" ];
 
