@@ -40,7 +40,7 @@
   };
 
   # Pin version, upgrades are manual.
-  services.postgresql.package = pkgs.postgresql_14;
+  services.postgresql.package = pkgs.postgresql_18;
 
   services.prometheus.exporters.node = {
     enable = true;
