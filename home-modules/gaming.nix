@@ -57,7 +57,6 @@ in
       package = (pkgs.instawow.override {
         plugins = [
           pkgs.instawowPlugins.tsm
-          pkgs.instawowPlugins.megazygor
         ];
       });
       profiles.__default__ = {
