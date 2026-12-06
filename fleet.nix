@@ -11,6 +11,10 @@
     };
   };
 
+  backup = {
+    gdriveRootFolderId = "1sIaDWYuFulfM8_Euqakp5fruoM1j_B_5";
+  };
+
   hosts = {
     hyjal = {
       publicHost = "hyjal.koin.fr";

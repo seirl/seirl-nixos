@@ -97,6 +97,8 @@ in
         ];
       };
 
+      my.roles.backup.postgresqlDatabases = [ "epiquote" ];
+
       users.users.nginx.extraGroups = [ "secrets" ];
       services.nginx.virtualHosts."${cfg.vhost}" = {
         forceSSL = true;

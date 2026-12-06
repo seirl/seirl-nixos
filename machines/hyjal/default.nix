@@ -38,6 +38,10 @@
     vhost = "koin.fr";
     user = config.users.users.seirl;
   };
+  my.roles.backup = {
+    enable = true;
+    postgresqlDatabases = [ config.services.dawarich.database.name ];
+  };
 
   # Pin version, upgrades are manual.
   services.postgresql.package = pkgs.postgresql_18;

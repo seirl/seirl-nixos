@@ -1,5 +1,6 @@
 {
   imports = [
+    ./backup.nix
     ./badeconomics.nix
     ./crowdbar.nix
     ./ecryptfs.nix

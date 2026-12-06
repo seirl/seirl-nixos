@@ -67,5 +67,12 @@ in
         root = "${pkgs.glowing-bear}";
       };
     };
+
+    my.roles.backup.paths = lib.concatMap
+      (u: [
+        "${u.home}/.local/share/weechat"
+        "${u.home}/.config/weechat"
+      ])
+      cfg.users;
   };
 }
