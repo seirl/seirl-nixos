@@ -21,6 +21,13 @@ in
       modesetting.enable = true;
       powerManagement.enable = true;
       powerManagement.finegrained = false;
+      # NVIDIA >= 595 defaults to kernelSuspendNotifier = true (NVreg_UseKernelSuspendNotifiers=1),
+      # which skips nvidia-sleep.sh's VT switch around suspend. On Xorg this causes
+      # "(WW) NVIDIA: Wait for channel idle timed out." on resume and leaves DP monitors
+      # dark until manually switching VTs. Fall back to the systemd/nvidia-sleep.sh path
+      # when using Xorg.
+      # https://wiki.archlinux.org/title/NVIDIA/Tips_and_tricks#Preserve_video_memory_after_suspend
+      powerManagement.kernelSuspendNotifier = lib.mkIf config.services.xserver.enable false;
       nvidiaSettings = true;
     };
 
