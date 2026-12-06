@@ -24,9 +24,9 @@ in
         type = lib.types.attrsOf (lib.types.submodule {
           options = {
             gameFlavor = lib.mkOption {
-              type = lib.types.str;
-              description = "Game flavor (retail, classic, classic_era...)";
-              default = "_retail_";
+              type = lib.types.nullOr lib.types.str;
+              description = "Game flavor override (mainline, retail, vanilla_classic, tbc_classic, mists_classic...)";
+              default = null;
             };
             addonDir = lib.mkOption {
               type = lib.types.path;
@@ -43,11 +43,12 @@ in
     home.file = ((lib.mapAttrs'
       (name: value: {
         name = "${configDir}/profiles/${name}/config.json";
-        value.text = builtins.toJSON {
+        value.text = builtins.toJSON ({
           profile = name;
           addon_dir = value.addonDir;
-          game_flavour = value.gameFlavor;
-        };
+        } // lib.optionalAttrs (value.gameFlavor != null) {
+          flavour_override = value.gameFlavor;
+        });
       })
       cfg.profiles)
     // (if (cfg.credsPath != null) then {
