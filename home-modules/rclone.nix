@@ -25,15 +25,6 @@ in
         secrets = {
           token = config.sops.secrets."gdrive/token".path;
         };
-        mounts = {
-          "/" = {
-            enable = true;
-            mountPoint = "${config.home.homeDirectory}/gdrive";
-            options = {
-              read-only = true;
-            };
-          };
-        };
       };
     };
   };
