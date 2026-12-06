@@ -2,13 +2,13 @@
 
 python3.pkgs.buildPythonPackage rec {
   pname = "instawow-tsm";
-  version = "0-unstable-2025-10-17";
+  version = "0-unstable-2026-12-06";
 
   src = fetchFromGitHub {
     owner = "seirl";
     repo = "instawow-tsm";
-    rev = "be164bb322e5e283dee6bdfa268a0a749217126a";
-    sha256 = "sha256-EOXcy0ovvZPm5nO9v9r/lV/Kx19LNmNmLAVnOb/0Bp4=";
+    rev = "5c529887faa17918823174778152335e921fcd41";
+    sha256 = "sha256-9Mp2TZZkyhslzBMfMCxM4J5/e94f9zH20s2bR//t9IQ=";
   };
 
   pythonRemoveDeps = [
