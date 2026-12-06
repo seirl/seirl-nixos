@@ -7,8 +7,8 @@ python3.pkgs.buildPythonPackage rec {
   src = fetchFromGitHub {
     owner = "seirl";
     repo = "instawow-tsm";
-    rev = "5c529887faa17918823174778152335e921fcd41";
-    sha256 = "sha256-9Mp2TZZkyhslzBMfMCxM4J5/e94f9zH20s2bR//t9IQ=";
+    rev = "08b63b5e9e33440bd16c4176d00fd56274b01fa6";
+    sha256 = "sha256-DLCS6cOgUDh/YaKzHi/nKNrlhxzDi39dAZxdgEW13DY=";
   };
 
   pythonRemoveDeps = [
