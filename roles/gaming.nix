@@ -47,6 +47,20 @@ let
       echo "Paired."
     '';
   };
+
+  steam-shutdown-if-running = pkgs.writeShellApplication {
+    name = "steam-shutdown-if-running";
+    runtimeInputs = [ pkgs.steam pkgs.procps ];
+    text = ''
+      if pgrep -x steam >/dev/null; then
+        steam -shutdown || true
+        for _ in $(seq 1 50); do
+          pgrep -x steam >/dev/null || break
+          sleep 0.2
+        done
+      fi
+    '';
+  };
 in
 {
   options.my.roles.gaming = {
@@ -99,9 +113,16 @@ in
         application = [
           {
             title = "Steam";
+            pre_command = [ [ "${steam-shutdown-if-running}/bin/steam-shutdown-if-running" ] ];
+            command = [ "${pkgs.steam}/bin/steam" ];
+            boxart = "${mkBoxart "steam" "#1b2838" "#2a475e" "Steam"}";
+          }
+          {
+            title = "Steam Big Picture";
+            pre_command = [ [ "${steam-shutdown-if-running}/bin/steam-shutdown-if-running" ] ];
             command = [ "${pkgs.steam}/bin/steam" "-steamos3" "steam://open/bigpicture" ];
             steam_integration = true;
-            boxart = "${mkBoxart "steam" "#1b2838" "#2a475e" "Steam"}";
+            boxart = "${mkBoxart "steam-big-picture" "#1b2838" "#4c6b22" "Steam Big Picture"}";
           }
           {
             title = "World of Warcraft";
