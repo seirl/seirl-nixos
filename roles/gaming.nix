@@ -2,6 +2,32 @@
 
 let
   cfg = config.my.roles.gaming;
+
+  fontsConf = pkgs.makeFontsConf {
+    fontDirectories = [ pkgs.dejavu_fonts ];
+  };
+
+  mkBoxart = name: bg1: bg2: label:
+    let
+      svg = pkgs.writeText "${name}-boxart.svg" ''
+        <svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800">
+          <defs>
+            <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="${bg1}"/>
+              <stop offset="100%" stop-color="${bg2}"/>
+            </linearGradient>
+          </defs>
+          <rect width="600" height="800" fill="url(#bg)"/>
+          <rect x="24" y="24" width="552" height="752" rx="20" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="3"/>
+          <text x="300" y="420" text-anchor="middle" font-family="DejaVu Sans" font-size="46" font-weight="bold" fill="#ffffff">${label}</text>
+        </svg>
+      '';
+    in
+    pkgs.runCommand "${name}-boxart.png" {
+      nativeBuildInputs = [ pkgs.librsvg ];
+    } ''
+      FONTCONFIG_FILE=${fontsConf} rsvg-convert -w 600 -h 800 ${svg} -o $out
+    '';
 in
 {
   options.my.roles.gaming = {
@@ -12,7 +38,7 @@ in
     environment.systemPackages = with pkgs; [
       pkgs.wineWow64Packages.staging
       winetricks
-      sunshine-enter-pin
+      sway
     ];
 
     hardware.graphics.enable32Bit = true;
@@ -24,18 +50,51 @@ in
 
     networking.firewall.allowedTCPPorts = [
       7777
+      # Moonshine / Moonlight GameStream
+      47984
+      47989
+      48010
     ];
     networking.firewall.allowedUDPPorts = [
       7
       9
       7777
+      # Moonshine / Moonlight GameStream
+      47998
+      47999
+      48000
+      48002
+      48010
     ];
 
-    services.sunshine = {
+    services.moonshine = {
       enable = true;
-      autoStart = true;
-      capSysAdmin = true;
-      openFirewall = true;
+      user = "seirl";
+      settings = {
+        name = config.networking.hostName;
+        stream.video = {
+          max_packet_size = 1200;
+          rate_control = "vbr";
+        };
+        application = [
+          {
+            title = "Steam";
+            command = [ "${pkgs.steam}/bin/steam" "-steamos3" "steam://open/bigpicture" ];
+            steam_integration = true;
+            boxart = "${mkBoxart "steam" "#1b2838" "#2a475e" "Steam"}";
+          }
+          {
+            title = "World of Warcraft";
+            command = [ "${pkgs.foot}/bin/foot" "/etc/profiles/per-user/seirl/bin/wow" ];
+            boxart = "${mkBoxart "wow" "#1c2436" "#7a5c1e" "World of Warcraft"}";
+          }
+          {
+            title = "Desktop";
+            command = [ "${pkgs.sway}/bin/sway" "--unsupported-gpu" "-c" "/home/seirl/.config/i3/config" ];
+            boxart = "${mkBoxart "desktop" "#1e293b" "#334155" "Desktop"}";
+          }
+        ];
+      };
     };
     services.avahi.enable = true;
     services.avahi.settings.publish = {

@@ -4,7 +4,7 @@ rec {
   users.users.seirl = {
     isNormalUser = true;
     linger = true;
-    extraGroups = [ "wheel" "networkmanager" "audio" "mlocate" ];
+    extraGroups = [ "wheel" "networkmanager" "audio" "mlocate" "input" ];
     shell = pkgs.zsh;
     openssh.authorizedKeys.keys = [
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILiua8eEg+nU0XSbYPTgnOMftzvpbN+u7v5jDabeO/0E seirl"
