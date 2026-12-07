@@ -1,4 +1,4 @@
-{ name, config, pkgs, ... }:
+{ name, config, pkgs, fleet, ... }:
 
 {
   imports = [
@@ -12,6 +12,18 @@
   my.roles.vpn-peer.enable = true;
 
   my.roles.gaming.enable = true;
+  my.roles.moonlight-web-stream = {
+    enable = true;
+    openWebrtcFirewall = true;
+    settings.web_server.forwarded_header = {
+      username_header = "X-Forwarded-User";
+      auto_create_missing_user = true;
+    };
+  };
+  networking.nftables.enable = true;
+  networking.firewall.extraInputRules = ''
+    iifname "wgseirl" ip saddr ${fleet.network.wireguard.subnet4}.${toString fleet.hosts.hyjal.wireguard.id} tcp dport ${toString config.my.roles.moonlight-web-stream.port} accept
+  '';
   my.roles.graphical.enable = true;
   services.xserver.dpi = 109;
   my.roles.nvidia.enable = true;

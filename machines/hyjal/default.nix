@@ -1,4 +1,4 @@
-{ name, config, pkgs, ... }:
+{ name, config, pkgs, fleet, ... }:
 
 {
   imports = [
@@ -61,6 +61,27 @@
   services.nginx.virtualHosts."${config.services.dawarich.localDomain}" = {
     forceSSL = true;
     enableACME = true;
+  };
+
+  sops.secrets."moonlight-web/htpasswd" = {
+    owner = config.users.users.nginx.name;
+  };
+  services.nginx.virtualHosts."play-dalaran.koin.fr" = {
+    forceSSL = true;
+    enableACME = true;
+
+    locations."/" = {
+      basicAuthFile = config.sops.secrets."moonlight-web/htpasswd".path;
+      proxyPass = "http://${fleet.network.wireguard.subnet4}.${toString fleet.hosts.dalaran.wireguard.id}:38472";
+      proxyWebsockets = true;
+      extraConfig = ''
+        proxy_set_header Authorization "";
+        proxy_set_header X-Forwarded-User $remote_user;
+        proxy_buffering off;
+        proxy_read_timeout 86400s;
+        proxy_send_timeout 86400s;
+      '';
+    };
   };
 
   boot.loader.grub.enable = true;

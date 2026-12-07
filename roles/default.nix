@@ -10,6 +10,7 @@
     ./irc-client.nix
     ./laptop.nix
     ./monitoring.nix
+    ./moonlight-web-stream.nix
     ./nginx.nix
     ./nvidia.nix
     ./samba_server.nix

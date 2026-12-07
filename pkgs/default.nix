@@ -13,6 +13,7 @@ rec {
     };
     tsm = pkgs.callPackage ./instawow/plugins/tsm.nix { inherit instawow; };
   };
+  moonlight-web-stream-bin = pkgs.callPackage ./moonlight-web-stream-bin.nix { };
   opensteuerauszug = pkgs.callPackage ./opensteuerauszug.nix {
     inherit uv2nix pyproject-nix pyproject-build-systems;
   };
