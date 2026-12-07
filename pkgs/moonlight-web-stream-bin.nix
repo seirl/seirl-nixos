@@ -22,6 +22,11 @@ stdenv.mkDerivation rec {
     install -m 755 web-server $out/libexec/moonlight-web-stream/web-server
     cp -r static $out/share/moonlight-web-stream/static
 
+    # Work around broken H.264 4:4:4 chroma decode with Moonshine + Chrome WebRTC
+    substituteInPlace $out/share/moonlight-web-stream/static/stream.js \
+      --replace-fail 'h264High8444:!0' 'h264High8444:!1' \
+      --replace-fail 'h264High8444=!0' 'h264High8444=!1'
+
     makeWrapper $out/libexec/moonlight-web-stream/web-server $out/bin/moonlight-web-stream \
       --chdir $out/share/moonlight-web-stream
 
