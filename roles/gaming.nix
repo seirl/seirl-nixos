@@ -28,6 +28,25 @@ let
     } ''
       FONTCONFIG_FILE=${fontsConf} rsvg-convert -w 600 -h 800 ${svg} -o $out
     '';
+
+  moonshine-enter-pin = pkgs.writeShellApplication {
+    name = "moonshine-enter-pin";
+    runtimeInputs = [ pkgs.curl pkgs.gnused ];
+    text = ''
+      host="''${MOONSHINE_URL:-http://localhost:47989}"
+      uniqueid=$(curl -fsS "$host/pin" | sed -n 's/.*id="uniqueid-value">\([^<]*\)<.*/\1/p')
+      if [ -z "$uniqueid" ] || [ "$uniqueid" = "{{UNIQUE_ID}}" ]; then
+        echo "No pending pairing request at $host/pin" >&2
+        exit 1
+      fi
+      pin="''${1:-}"
+      if [ -z "$pin" ]; then
+        read -rp "PIN (uniqueid=$uniqueid): " pin
+      fi
+      curl -fsS -X POST --data-urlencode "uniqueid=$uniqueid" --data-urlencode "pin=$pin" "$host/submit-pin"
+      echo "Paired."
+    '';
+  };
 in
 {
   options.my.roles.gaming = {
@@ -39,6 +58,7 @@ in
       pkgs.wineWow64Packages.staging
       winetricks
       sway
+      moonshine-enter-pin
     ];
 
     hardware.graphics.enable32Bit = true;
