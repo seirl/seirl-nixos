@@ -11,6 +11,12 @@
 
   my.roles.vpn-peer.enable = true;
 
+  my.roles.antigravity-hub = {
+    enable = true;
+    user = "seirl";
+    workingDirectory = "/home/seirl";
+  };
+
   my.roles.gaming.enable = true;
   my.roles.moonlight-web-stream = {
     enable = true;

@@ -1,5 +1,6 @@
 {
   imports = [
+    ./antigravity-hub.nix
     ./backup.nix
     ./badeconomics.nix
     ./crowdbar.nix
