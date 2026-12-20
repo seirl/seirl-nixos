@@ -17,12 +17,14 @@ in
 
   config = lib.mkIf cfg.enable {
     my.home.i3.enable = true;
+    my.home.sway.enable = true;
     my.home.gnome.enable = true;
     my.home.alacritty.enable = true;
     my.home.wezterm.enable = true;
     my.home.urxvt.enable = true;
     my.home.xcompose.enable = true;
     my.home.vscode.enable = true;
+    my.home.nvim.graphical = true;
 
     services.dunst.enable = true;
 

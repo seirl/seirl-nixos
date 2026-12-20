@@ -132,7 +132,7 @@ in
           }
           {
             title = "Desktop";
-            command = [ "${pkgs.sway}/bin/sway" "--unsupported-gpu" "-c" "/home/seirl/.config/i3/config" ];
+            command = [ "${pkgs.sway}/bin/sway" "--unsupported-gpu" "-c" "/home/seirl/.config/sway/moonshine.conf" ];
             boxart = "${mkBoxart "desktop" "#1e293b" "#334155" "Desktop"}";
           }
         ];

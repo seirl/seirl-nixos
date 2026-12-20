@@ -11,7 +11,7 @@
     ./gnome-terminal.nix
     ./gnome.nix
     ./graphical.nix
-    ./i3.nix
+    ./i3-sway
     ./instawow.nix
     ./kitty.nix
     ./laptop.nix

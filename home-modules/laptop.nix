@@ -9,6 +9,6 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    my.home.i3.showBattery = true;
+    my.home.i3status.showBattery = true;
   };
 }

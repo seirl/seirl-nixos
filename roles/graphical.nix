@@ -28,8 +28,11 @@ in
       vlc
       feh
       evince
+      rofi
       rofimoji
       escrotum
+      slurp
+      wl-clipboard
       imgurbash2
       transmission_4-qt
       virt-manager
@@ -59,6 +62,7 @@ in
 
     services.xserver.windowManager.i3.enable = true;
     programs.i3lock.enable = true;
+    security.pam.services.swaylock = { };
 
     hardware.graphics.enable = true;
 
