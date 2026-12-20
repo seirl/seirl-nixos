@@ -32,115 +32,126 @@
       url = "github:nix-community/NUR";
     };
   };
-  outputs = { self, nixpkgs, ... } @ inputs: rec {
-    # Custom packages
-    packages.x86_64-linux = import ./pkgs rec {
-      pkgs = nixpkgs.legacyPackages.x86_64-linux;
-      uv2nix = inputs.uv2nix;
-      pyproject-nix = inputs.pyproject-nix;
-      pyproject-build-systems = inputs.pyproject-build-systems;
+  outputs = { self, nixpkgs, ... } @ inputs:
+    let
+      systems = [ "x86_64-linux" "aarch64-linux" ];
+      forAllSystems = nixpkgs.lib.genAttrs systems;
+    in
+    rec {
+      overlays.default = final: prev: import ./pkgs {
+        pkgs = prev;
+        inherit (inputs) uv2nix pyproject-nix pyproject-build-systems;
+      };
+
+      # Custom packages
+      packages = forAllSystems (system:
+        import ./pkgs {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (inputs) uv2nix pyproject-nix pyproject-build-systems;
+        }
+      );
+
+      fleet = import ./fleet.nix;
+
+      # Colmena hive output
+      colmena =
+        let
+          machines = import ./machines;
+        in
+        {
+          meta = {
+            nixpkgs = import nixpkgs {
+              system = "x86_64-linux";
+            };
+            specialArgs = {
+              inherit (self) fleet;
+            };
+          };
+          defaults = { pkgs, name, fleet, ... }: {
+            deployment.targetHost = fleet.hosts.${name}.publicHost or name;
+
+            imports = [
+              inputs.home-manager.nixosModules.home-manager
+              inputs.sops-nix.nixosModules.sops
+              inputs.nur.modules.nixos.default
+              ./common
+              ./roles
+            ];
+            nixpkgs.overlays = [
+              self.overlays.default
+            ];
+            home-manager.sharedModules = [
+              inputs.sops-nix.homeManagerModules.sops
+              ./home-modules
+              {
+                config = {
+                  news.display = "silent";
+                  news.json = pkgs.lib.mkForce { };
+                  news.entries = pkgs.lib.mkForce [ ];
+                };
+              }
+            ];
+
+            # deployment.replaceUnknownProfiles = true;
+            deployment.allowLocalDeployment = true;
+
+            home-manager.useUserPackages = true;
+            home-manager.useGlobalPkgs = true;
+          };
+        } // machines;
+
+      colmenaHive = inputs.colmena.lib.makeHive self.colmena;
+      nixosConfigurations = self.colmenaHive.nodes;
+
+      images = builtins.mapAttrs
+        (name: value: value.config.system.build.sdImage)
+        (nixpkgs.lib.attrsets.filterAttrs (n: v: v ? config.system.build.sdImage)
+          nixosConfigurations);
+
+      homeConfigurations =
+        let
+          mkHome = profile: inputs.home-manager.lib.homeManagerConfiguration {
+            pkgs = nixpkgs.legacyPackages.x86_64-linux;
+            modules = [
+              inputs.sops-nix.homeManagerModules.sops
+              ./home-modules
+              profile
+            ];
+          };
+        in
+        rec {
+          seirlcorp = mkHome ./home-profiles/corplaptop.nix;
+          "seirl@seirl.roam.corp.google.com" = seirlcorp;
+
+          seirlworkstation = mkHome ./home-profiles/corpworkstation.nix;
+          "seirl@seirl02.zrh.corp.google.com" = seirlworkstation;
+
+          seirlcloudtop = mkHome ./home-profiles/corpcloudtop.nix;
+          "seirl@seirl.c.googlers.com" = seirlcloudtop;
+        };
+
+      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixpkgs-fmt);
+      devShells = forAllSystems (system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+        in
+        {
+          default = pkgs.mkShell {
+            packages = with pkgs; [
+              colmena
+              ssh-to-age
+              home-manager
+              sops
+              (writeShellScriptBin "setup-age-private-key" ''
+                mkdir -p ~/.config/sops/age
+                echo -n "SSH passphrase: "
+                read -s SSH_TO_AGE_PASSPHRASE
+                export SSH_TO_AGE_PASSPHRASE
+                ssh-to-age -private-key -i ~/.ssh/id_ed25519 > ~/.config/sops/age/keys.txt
+              '')
+            ];
+          };
+        }
+      );
     };
-
-    fleet = import ./fleet.nix;
-
-    # Colmena hive output
-    colmena =
-      let
-        machines = import ./machines;
-      in
-      {
-        meta = {
-          nixpkgs = import nixpkgs {
-            system = "x86_64-linux";
-          };
-          specialArgs = {
-            inherit (self) fleet;
-          };
-        };
-        defaults = { pkgs, name, fleet, ... }: {
-          deployment.targetHost = fleet.hosts.${name}.publicHost or name;
-
-          imports = [
-            inputs.home-manager.nixosModules.home-manager
-            inputs.sops-nix.nixosModules.sops
-            inputs.nur.modules.nixos.default
-            ./common
-            ./roles
-          ];
-          nixpkgs.overlays = [
-            (final: prev: self.packages.x86_64-linux)
-          ];
-          home-manager.sharedModules = [
-            inputs.sops-nix.homeManagerModules.sops
-            ./home-modules
-            {
-              config = {
-                news.display = "silent";
-                news.json = pkgs.lib.mkForce { };
-                news.entries = pkgs.lib.mkForce [ ];
-              };
-            }
-          ];
-
-          # deployment.replaceUnknownProfiles = true;
-          deployment.allowLocalDeployment = true;
-
-          home-manager.useUserPackages = true;
-          home-manager.useGlobalPkgs = true;
-        };
-      } // machines;
-
-    colmenaHive = inputs.colmena.lib.makeHive self.colmena;
-    nixosConfigurations = self.colmenaHive.nodes;
-
-    images = builtins.mapAttrs
-      (name: value: value.config.system.build.sdImage)
-      (nixpkgs.lib.attrsets.filterAttrs (n: v: v ? config.system.build.sdImage)
-        nixosConfigurations);
-
-    homeConfigurations =
-      let
-        mkHome = profile: inputs.home-manager.lib.homeManagerConfiguration {
-          pkgs = nixpkgs.legacyPackages.x86_64-linux;
-          modules = [
-            inputs.sops-nix.homeManagerModules.sops
-            ./home-modules
-            profile
-          ];
-        };
-      in
-      rec {
-        seirlcorp = mkHome ./home-profiles/corplaptop.nix;
-        "seirl@seirl.roam.corp.google.com" = seirlcorp;
-
-        seirlworkstation = mkHome ./home-profiles/corpworkstation.nix;
-        "seirl@seirl02.zrh.corp.google.com" = seirlworkstation;
-
-        seirlcloudtop = mkHome ./home-profiles/corpcloudtop.nix;
-        "seirl@seirl.c.googlers.com" = seirlcloudtop;
-      };
-
-    formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixpkgs-fmt;
-    devShell.x86_64-linux =
-      let
-        pkgs = import nixpkgs {
-          system = "x86_64-linux";
-        };
-      in
-      pkgs.mkShell {
-        packages = with pkgs; [
-          pkgs.colmena
-          ssh-to-age
-          home-manager
-          sops
-          (writeShellScriptBin "setup-age-private-key" ''
-            mkdir -p ~/.config/sops/age
-            echo -n "SSH passphrase: "
-            read -s SSH_TO_AGE_PASSPHRASE
-            export SSH_TO_AGE_PASSPHRASE
-            ssh-to-age -private-key -i ~/.ssh/id_ed25519 > ~/.config/sops/age/keys.txt
-          '')
-        ];
-      };
-  };
 }

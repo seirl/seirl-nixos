@@ -14,7 +14,7 @@
       withRuby = true;
       withPython3 = true;
       extraConfig = lib.fileContents ./init.vim;
-      extraPackages = [
+      extraPackages = lib.optionals config.my.home.graphical.enable [
         pkgs.xclip
         pkgs.wl-clipboard
       ];

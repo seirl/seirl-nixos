@@ -1,4 +1,4 @@
-{ name, config, pkgs, ... }:
+{ name, config, lib, pkgs, ... }:
 
 {
   networking.hostName = name;
@@ -27,7 +27,7 @@
     nix-update
   ];
 
-  boot.kernelPackages = pkgs.linuxPackages;
+  boot.kernelPackages = lib.mkDefault pkgs.linuxPackages;
   boot.kernelParams = [ "boot.shell_on_fail" ];
 
   security.sudo.enable = true;
