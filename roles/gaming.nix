@@ -23,9 +23,10 @@ let
         </svg>
       '';
     in
-    pkgs.runCommand "${name}-boxart.png" {
-      nativeBuildInputs = [ pkgs.librsvg ];
-    } ''
+    pkgs.runCommand "${name}-boxart.png"
+      {
+        nativeBuildInputs = [ pkgs.librsvg ];
+      } ''
       FONTCONFIG_FILE=${fontsConf} rsvg-convert -w 600 -h 800 ${svg} -o $out
     '';
 

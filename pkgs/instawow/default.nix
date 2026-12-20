@@ -12,7 +12,7 @@ python3.pkgs.buildPythonApplication (finalAttrs: {
     sha256 = "sha256-rlhzbq5wRhGX67XIkuADb3VwMzquCzEGaSkQNspIH9I=";
   };
 
-  extras = [ ];  # Disable GUI, most dependencies are not packaged.
+  extras = [ ]; # Disable GUI, most dependencies are not packaged.
 
   postPatch = ''
     cat >> pyproject.toml <<EOF

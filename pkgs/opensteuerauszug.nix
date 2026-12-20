@@ -68,9 +68,10 @@ env.overrideAttrs (old: {
   passthru = (old.passthru or { }) // {
     inherit pythonSet testEnv;
     tests = {
-      pytest = pkgs.runCommand "opensteuerauszug-pytest" {
-        nativeBuildInputs = [ testEnv ];
-      } ''
+      pytest = pkgs.runCommand "opensteuerauszug-pytest"
+        {
+          nativeBuildInputs = [ testEnv ];
+        } ''
         cp -r ${src}/. .
         chmod -R +w .
         pytest

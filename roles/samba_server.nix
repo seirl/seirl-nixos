@@ -28,13 +28,13 @@ in
       enable = true;
       settings = {
         global = {
-            "workgroup" = "WORKGROUP";
-            "server string" = "smbnix";
-            "netbios name" = "smbnix";
-            "hosts allow" = "192.168. 127.0.0.1 localhost";
-            "hosts deny" = "0.0.0.0/0";
-            "guest account" = "nobody";
-            "map to guest" = "bad user";
+          "workgroup" = "WORKGROUP";
+          "server string" = "smbnix";
+          "netbios name" = "smbnix";
+          "hosts allow" = "192.168. 127.0.0.1 localhost";
+          "hosts deny" = "0.0.0.0/0";
+          "guest account" = "nobody";
+          "map to guest" = "bad user";
         };
         media = {
           public = "yes";
