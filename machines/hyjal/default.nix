@@ -46,6 +46,11 @@
   # Pin version, upgrades are manual.
   services.postgresql.package = pkgs.postgresql_18;
 
+  services.postfix.settings.main = {
+    myhostname = fleet.hosts.hyjal.publicHost;
+    inet_interfaces = "loopback-only";
+  };
+
   services.prometheus.exporters.node = {
     enable = true;
     enabledCollectors = [ "systemd" ];
