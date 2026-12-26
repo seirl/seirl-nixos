@@ -36,6 +36,7 @@
     let
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
+      mkDns = system: nixpkgs.legacyPackages.${system}.callPackage ./dns.nix { inherit (self) fleet; };
     in
     rec {
       overlays.default = final: prev: import ./pkgs {
@@ -130,6 +131,17 @@
           "seirl@seirl.c.googlers.com" = seirlcloudtop;
         };
 
+      apps = forAllSystems (system: {
+        dns = {
+          type = "app";
+          program = "${(mkDns system).dns}/bin/dns";
+        };
+      });
+
+      checks = forAllSystems (system: {
+        dns-config = (mkDns system).checkedDnsConfig;
+      });
+
       formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixpkgs-fmt);
       devShells = forAllSystems (system:
         let
@@ -137,12 +149,14 @@
         in
         {
           default = pkgs.mkShell {
-            packages = with pkgs; [
-              colmena
-              ssh-to-age
-              home-manager
-              sops
-              (writeShellScriptBin "setup-age-private-key" ''
+            packages = [
+              pkgs.colmena
+              pkgs.dnscontrol
+              (mkDns system).dns
+              pkgs.ssh-to-age
+              pkgs.home-manager
+              pkgs.sops
+              (pkgs.writeShellScriptBin "setup-age-private-key" ''
                 mkdir -p ~/.config/sops/age
                 echo -n "SSH passphrase: "
                 read -s SSH_TO_AGE_PASSPHRASE

@@ -5,6 +5,11 @@ keys:
   - &machine_redridge age1lwz2vr0gcjkpa4au60fjllu8zusc60aqsvp3rqy0req2597gtsdsurp0s9
 
 creation_rules:
+  - path_regex: secrets/ovh-dns\.yaml$
+    key_groups:
+      - age:
+        - *admin_seirl
+
   - path_regex: secrets/[^/]+\.yaml$
     key_groups:
       - age:
