@@ -45,9 +45,19 @@
 
       # Custom packages
       packages = forAllSystems (system:
-        import ./pkgs {
+        let
           pkgs = nixpkgs.legacyPackages.${system};
+          dns = import ./dns.nix {
+            inherit (nixpkgs) lib;
+            inherit pkgs fleet nixosConfigurations;
+          };
+        in
+        (import ./pkgs {
+          inherit pkgs;
           inherit (inputs) uv2nix pyproject-nix pyproject-build-systems;
+        }) // {
+          inherit (dns) dns;
+          dns-config = dns.checkedDnsConfig;
         }
       );
 
@@ -139,6 +149,7 @@
           default = pkgs.mkShell {
             packages = with pkgs; [
               colmena
+              dnscontrol
               ssh-to-age
               home-manager
               sops

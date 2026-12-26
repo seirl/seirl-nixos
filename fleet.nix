@@ -16,12 +16,14 @@
   };
 
   hosts = {
-    hyjal = {
+    hyjal = rec {
       publicHost = "hyjal.koin.fr";
+      ipv4 = "95.216.87.10";
+      ipv6 = "2a01:4f9:2b:c90:a000::1";
       ageKey = "age1rw8ytzzha6q7fjac9szv572u8fc2589e25w5x8cata4dksan5p7q2g4q4m";
       wireguard = {
         id = 1;
-        externalIp = "95.216.87.10";
+        externalIp = ipv4;
         publicKey = "BmectuKYQgE0CHyfU8OlKyxfwXSds6JustGUEJCnYUs=";
       };
     };
