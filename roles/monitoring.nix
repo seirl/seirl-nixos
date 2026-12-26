@@ -3,6 +3,20 @@
 let
   cfg = config.my.roles.monitoring;
   grafanaFileProviderSecret = secretName: "$__file{${config.sops.secrets."${secretName}".path}}";
+  tlsTargets = map (host: "${host}:443") (
+    lib.unique (
+      lib.concatLists (
+        lib.mapAttrsToList
+          (name: v:
+            lib.optionals ((v.enableACME or false) || (v.forceSSL or false) || (v.addSSL or false) || (v.onlySSL or false)) (
+              lib.filter (h: h != "_" && lib.hasInfix "." h)
+                ([ (if (v.serverName or null) != null then v.serverName else name) ] ++ (v.serverAliases or [ ]))
+            )
+          )
+          config.services.nginx.virtualHosts
+      )
+    )
+  );
 in
 {
   options = {
@@ -14,10 +28,22 @@ in
         example = "monitoring.example.com";
         description = "Hostname of the nginx vhost.";
       };
+      alertEmail = lib.mkOption {
+        type = lib.types.str;
+        default = "antoine.pietri1+alerts@gmail.com";
+        description = "Recipient email address for Prometheus alerts.";
+      };
+      alertFrom = lib.mkOption {
+        type = lib.types.str;
+        default = "alerts@koin.fr";
+        description = "Sender email address for Prometheus alerts.";
+      };
     };
   };
 
   config = lib.mkIf cfg.enable {
+    services.postfix.enable = true;
+
     sops.secrets."grafana/secret_key" = {
       owner = "grafana";
       group = "grafana";
@@ -30,12 +56,139 @@ in
     services.prometheus = {
       enable = true;
       port = 9001;
+
+      exporters.blackbox = {
+        enable = true;
+        listenAddress = "127.0.0.1";
+        port = 9115;
+        configFile = pkgs.writeText "blackbox.yml" (builtins.toJSON {
+          modules.tls_connect = {
+            prober = "tcp";
+            timeout = "5s";
+            tcp.tls = true;
+          };
+        });
+      };
+
+      alertmanager = {
+        enable = true;
+        listenAddress = "127.0.0.1";
+        port = 9093;
+        configuration = {
+          global = {
+            smtp_smarthost = "127.0.0.1:25";
+            smtp_from = cfg.alertFrom;
+            smtp_require_tls = false;
+          };
+          route = {
+            receiver = "email";
+            group_by = [ "alertname" "instance" ];
+            group_wait = "30s";
+            group_interval = "5m";
+            repeat_interval = "24h";
+          };
+          receivers = [
+            {
+              name = "email";
+              email_configs = [
+                {
+                  to = cfg.alertEmail;
+                  send_resolved = true;
+                }
+              ];
+            }
+          ];
+        };
+      };
+
+      alertmanagers = [
+        {
+          static_configs = [{
+            targets = [ "127.0.0.1:${toString config.services.prometheus.alertmanager.port}" ];
+          }];
+        }
+      ];
+
+      rules = [
+        (builtins.toJSON {
+          groups = [
+            {
+              name = "system";
+              rules = [
+                {
+                  alert = "TargetDown";
+                  expr = "up == 0";
+                  for = "15m";
+                  labels.severity = "critical";
+                  annotations.summary = "Prometheus target {{ $labels.job }} ({{ $labels.instance }}) is down";
+                }
+                {
+                  alert = "SystemdUnitFailed";
+                  expr = ''node_systemd_unit_state{state="failed"} == 1'';
+                  for = "15m";
+                  labels.severity = "warning";
+                  annotations.summary = "Systemd unit {{ $labels.name }} failed on {{ $labels.instance }}";
+                }
+                {
+                  alert = "DiskSpaceLow";
+                  expr = ''(node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|overlay|squashfs|fuse\\..*"} / node_filesystem_size_bytes{fstype!~"tmpfs|ramfs|overlay|squashfs|fuse\\..*"}) * 100 < 10 and node_filesystem_readonly == 0'';
+                  for = "15m";
+                  labels.severity = "warning";
+                  annotations.summary = ''Low disk space on {{ $labels.instance }} ({{ $labels.mountpoint }}): {{ printf "%.1f" $value }}% free'';
+                }
+              ];
+            }
+            {
+              name = "tls";
+              rules = [
+                {
+                  alert = "TlsCertExpiringSoon";
+                  expr = "probe_ssl_earliest_cert_expiry > 0 and (probe_ssl_earliest_cert_expiry - time()) / 86400 < 14";
+                  for = "1h";
+                  labels.severity = "warning";
+                  annotations.summary = ''TLS certificate for {{ $labels.instance }} expires in {{ printf "%.1f" $value }} days'';
+                }
+                {
+                  alert = "TlsProbeFailed";
+                  expr = ''probe_success{job="blackbox-tls"} == 0'';
+                  for = "15m";
+                  labels.severity = "critical";
+                  annotations.summary = "TLS probe failed for {{ $labels.instance }}";
+                }
+              ];
+            }
+          ];
+        })
+      ];
+
       scrapeConfigs = [
         {
           job_name = "hyjal";
           static_configs = [{
             targets = [ "hyjal.koin.fr:9002" ];
           }];
+        }
+        {
+          job_name = "blackbox-tls";
+          metrics_path = "/probe";
+          params.module = [ "tls_connect" ];
+          static_configs = [{
+            targets = tlsTargets;
+          }];
+          relabel_configs = [
+            {
+              source_labels = [ "__address__" ];
+              target_label = "__param_target";
+            }
+            {
+              source_labels = [ "__param_target" ];
+              target_label = "instance";
+            }
+            {
+              target_label = "__address__";
+              replacement = "127.0.0.1:${toString config.services.prometheus.exporters.blackbox.port}";
+            }
+          ];
         }
       ];
     };
