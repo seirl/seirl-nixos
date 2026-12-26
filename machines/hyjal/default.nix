@@ -46,12 +46,6 @@
   # Pin version, upgrades are manual.
   services.postgresql.package = pkgs.postgresql_18;
 
-  services.prometheus.exporters.node = {
-    enable = true;
-    enabledCollectors = [ "systemd" ];
-    port = 9002;
-  };
-
   services.dawarich = {
     enable = true;
     configureNginx = true;
