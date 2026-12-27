@@ -21,4 +21,10 @@
   boot.loader.efi.efiSysMountPoint = "/boot/efi";
 
   time.timeZone = "Europe/Paris";
+
+  my.roles.antigravity-hub = {
+    enable = true;
+    user = "seirl";
+    workingDirectory = "/home/seirl";
+  };
 }
