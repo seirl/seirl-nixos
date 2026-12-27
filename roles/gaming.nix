@@ -128,6 +128,7 @@ in
           {
             title = "World of Warcraft";
             command = [ "${pkgs.foot}/bin/foot" "/etc/profiles/per-user/seirl/bin/wow" ];
+            stderr = "journal";
             boxart = "${mkBoxart "wow" "#1c2436" "#7a5c1e" "World of Warcraft"}";
           }
           {

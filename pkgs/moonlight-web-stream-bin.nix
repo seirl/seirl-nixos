@@ -2,11 +2,11 @@
 
 stdenv.mkDerivation rec {
   pname = "moonlight-web-stream-bin";
-  version = "3.0.2";
+  version = "3.1.1";
 
   src = fetchurl {
     url = "https://github.com/MrCreativ3001/moonlight-web-stream/releases/download/v${version}/moonlight-web-x86_64-unknown-linux-musl.tar.gz";
-    sha256 = "7197fdc842c79445453a7ceff95d41a41046356477a17e81b038e3a1e9c1d0b8";
+    sha256 = "0h1g8j70k1pfdmpm0930x3j5pdvx2cn34wzd0h2vibi4c70p1lam";
   };
 
   nativeBuildInputs = [ makeWrapper ];
