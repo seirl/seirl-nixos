@@ -14,6 +14,7 @@
   my.roles.graphical.enable = true;
   my.roles.nvidia.enable = true;
   hardware.nvidia.open = false;
+  hardware.nvidia.branch = "legacy_580";
 
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
