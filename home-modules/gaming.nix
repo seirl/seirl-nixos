@@ -71,7 +71,7 @@ in
         Description = "Instawow TSM updater service";
         After = [ "sops-nix.service" ];
       };
-      Install.WantedBy = [ "graphical-session.target" ];
+      Install.WantedBy = [ "default.target" ];
       Service = {
         ExecStart = (
           "${config.programs.instawow.package}/bin/instawow -v plugins tsm run"

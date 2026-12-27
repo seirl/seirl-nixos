@@ -2,7 +2,6 @@
 
 let
   cfg = config.my.home.sway;
-  swayCfg = config.wayland.windowManager.sway;
   wincwd = lib.getExe pkgs.swaycwd;
   common = import ./common.nix {
     inherit lib pkgs wincwd;
@@ -58,18 +57,5 @@ in
 
       inherit (common) extraConfig;
     };
-
-    xdg.configFile."sway/moonshine.conf".source = pkgs.runCommand "sway-moonshine.conf" { } ''
-      # Derive a lightweight config from the main sway config without systemd/D-Bus
-      # session activation (so Moonshine never clobbers the main session's env/target).
-      ${lib.getExe pkgs.gnugrep} -v 'sway-session\.target' ${config.xdg.configFile."sway/config".source} > "$out"
-
-      # Fail the build if systemd activation somehow survived
-      ! ${lib.getExe pkgs.gnugrep} -q 'dbus-update-activation-environment\|sway-session\.target' "$out"
-
-      export DBUS_SESSION_BUS_ADDRESS=/dev/null
-      export XDG_RUNTIME_DIR=$(mktemp -d)
-      ${lib.getExe pkgs.xvfb-run} ${swayCfg.package}/bin/sway --config "$out" --validate --unsupported-gpu
-    '';
   };
 }
