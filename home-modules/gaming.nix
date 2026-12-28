@@ -15,6 +15,7 @@ let
   bnetWinePrefix = "${config.xdg.dataHome}/wineprefixes/battlenet";
   bnetWowPath = "${bnetWinePrefix}/drive_c/Program Files (x86)/World of Warcraft";
   bnetPath = "${bnetWinePrefix}/drive_c/Program Files (x86)/Battle.net";
+  bnetConfig = "${bnetWinePrefix}/drive_c/users/steamuser/AppData/Roaming/Battle.net/Battle.net.config";
 
   runBnet = exe: ''
     set -e
@@ -25,10 +26,17 @@ let
         GAMEID="umu-default" \
         ${umuRun} ""
     fi
-    mkdir -p "${bnetSharedPath}" "${wowSharedPath}" "$(dirname "${bnetPath}")" "${bnetWowPath}"
-    ln -sfn "${bnetSharedPath}" "${bnetPath}"
+    mkdir -p "${bnetSharedPath}" "${wowSharedPath}" "${bnetPath}" "${bnetWowPath}" "$(dirname "${bnetConfig}")"
+    # Disable CEF hardware acceleration to avoid black screens in the Battle.net UI.
+    # Battle.net Launcher.exe doesn't reliably forward Chromium flags like --disable-gpu
+    # to the spawned Battle.net.exe / Helper processes, so enforce the native config setting.
+    # `touch` + `jq -s` creates the config if missing/empty or updates it in place.
+    touch "${bnetConfig}"
+    ${pkgs.jq}/bin/jq -s '(.[0] // {}) | .Client.HardwareAcceleration = "false"' "${bnetConfig}" > "${bnetConfig}.tmp"
+    mv "${bnetConfig}.tmp" "${bnetConfig}"
     exec ${pkgs.bubblewrap}/bin/bwrap \
       --dev-bind / / \
+      --bind "${bnetSharedPath}" "${bnetPath}" \
       --bind "${wowSharedPath}" "${bnetWowPath}" \
       -- env \
         WINEPREFIX="${bnetWinePrefix}" \
@@ -92,7 +100,7 @@ in
           ${umuRun} "${wowSharedPath}/_${wowFlavor}_/Wow.exe"
       '')
 
-      (pkgs.writeShellScriptBin "battlenet" (runBnet ''"${bnetPath}/Battle.net Launcher.exe" --disable-gpu''))
+      (pkgs.writeShellScriptBin "battlenet" (runBnet ''"${bnetPath}/Battle.net Launcher.exe"''))
 
       (pkgs.writeShellScriptBin "battlenet-setup" ''
         set -e
