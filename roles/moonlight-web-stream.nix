@@ -102,7 +102,8 @@ in
         pair_device_name = lib.mkDefault "moonlight-web";
       };
       log = {
-        level_filter = lib.mkDefault "INFO";
+        # Silence ~7 Hz idle IDR INFO logs from moonlight-common-rust with damage-driven hosts
+        level_filter = lib.mkDefault "WARN";
         file_path = lib.mkDefault null;
         dev_venator = lib.mkDefault false;
       };

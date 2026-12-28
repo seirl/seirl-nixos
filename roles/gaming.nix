@@ -2,6 +2,7 @@
 
 let
   cfg = config.my.roles.gaming;
+  moonshineUser = "seirl";
 
   fontsConf = pkgs.makeFontsConf {
     fontDirectories = [ pkgs.dejavu_fonts ];
@@ -32,20 +33,47 @@ let
 
   moonshine-enter-pin = pkgs.writeShellApplication {
     name = "moonshine-enter-pin";
-    runtimeInputs = [ pkgs.curl pkgs.gnused ];
+    runtimeInputs = [ pkgs.curl ];
     text = ''
       host="''${MOONSHINE_URL:-http://localhost:47989}"
-      uniqueid=$(curl -fsS "$host/pin" | sed -n 's/.*id="uniqueid-value">\([^<]*\)<.*/\1/p')
-      if [ -z "$uniqueid" ] || [ "$uniqueid" = "{{UNIQUE_ID}}" ]; then
-        echo "No pending pairing request at $host/pin" >&2
-        exit 1
-      fi
       pin="''${1:-}"
       if [ -z "$pin" ]; then
-        read -rp "PIN (uniqueid=$uniqueid): " pin
+        read -rp "PIN: " pin
       fi
-      curl -fsS -X POST --data-urlencode "uniqueid=$uniqueid" --data-urlencode "pin=$pin" "$host/submit-pin"
-      echo "Paired."
+      args=(--data-urlencode "pin=$pin")
+      if [ -n "''${2:-}" ]; then
+        args+=(--data-urlencode "uniqueid=$2")
+      fi
+      # Omit uniqueid by default so Moonshine matches the pending pairing request regardless of client ID
+      curl --fail-with-body -sS -X POST "''${args[@]}" "$host/submit-pin"
+      echo ""
+    '';
+  };
+
+  moonshine-ensure-cert = pkgs.writeShellApplication {
+    name = "moonshine-ensure-cert";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.openssl
+    ];
+    text = ''
+      dir="${config.users.users.${moonshineUser}.home}/.config/moonshine"
+      cert="$dir/cert.pem"
+      key="$dir/key.pem"
+      if [ -f "$cert" ] && [ -f "$key" ]; then
+        cert_text=$(openssl x509 -in "$cert" -noout -text 2>/dev/null || true)
+        if [ -n "$cert_text" ] && [[ "$cert_text" != *"CA:TRUE"* ]]; then
+          exit 0
+        fi
+      fi
+      mkdir -p "$dir"
+      rm -f "$key" "$cert"
+      umask 077
+      # moonlight-web-stream 3.1+ (rustls) rejects Moonshine's auto-generated CA:TRUE cert with CaUsedAsEndEntity
+      openssl req -x509 -newkey rsa:2048 -keyout "$key" -out "$cert" \
+        -days 3650 -nodes -subj '/CN=Moonshine' \
+        -addext 'basicConstraints=critical,CA:FALSE' \
+        -addext 'subjectAltName=IP:127.0.0.1,DNS:localhost'
     '';
   };
 
@@ -104,7 +132,7 @@ in
 
     services.moonshine = {
       enable = true;
-      user = "seirl";
+      user = moonshineUser;
       settings = {
         name = config.networking.hostName;
         stream.video = {
@@ -139,6 +167,8 @@ in
         ];
       };
     };
+    systemd.services."moonshine@${moonshineUser}".serviceConfig.ExecStartPre = lib.getExe moonshine-ensure-cert;
+
     services.avahi.enable = true;
     services.avahi.settings.publish = {
       disable-user-service-publishing = false;

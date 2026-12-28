@@ -1,18 +1,23 @@
-{ lib, stdenv, fetchurl, makeWrapper }:
+{ lib, stdenv, fetchurl, autoPatchelfHook, makeWrapper }:
 
 stdenv.mkDerivation rec {
   pname = "moonlight-web-stream-bin";
   version = "3.1.1";
 
   src = fetchurl {
-    url = "https://github.com/MrCreativ3001/moonlight-web-stream/releases/download/v${version}/moonlight-web-x86_64-unknown-linux-musl.tar.gz";
-    sha256 = "0h1g8j70k1pfdmpm0930x3j5pdvx2cn34wzd0h2vibi4c70p1lam";
+    # Use the glibc build so localhost resolves via system nsswitch (127.0.0.1) instead of musl's ::1-first order
+    url = "https://github.com/MrCreativ3001/moonlight-web-stream/releases/download/v${version}/moonlight-web-x86_64-unknown-linux-gnu.tar.gz";
+    sha256 = "06c9a914ff2a0e5ad4dd53c590d388d7113b8c4901e62e7078e43e8741746335";
   };
 
-  nativeBuildInputs = [ makeWrapper ];
+  nativeBuildInputs = [
+    autoPatchelfHook
+    makeWrapper
+  ];
+
+  buildInputs = [ stdenv.cc.cc.lib ];
 
   dontBuild = true;
-  dontPatchELF = true;
   dontStrip = true;
 
   installPhase = ''
@@ -26,6 +31,12 @@ stdenv.mkDerivation rec {
     substituteInPlace $out/share/moonlight-web-stream/static/stream.js \
       --replace-fail 'h264High8444:!0' 'h264High8444:!1' \
       --replace-fail 'h264High8444=!0' 'h264High8444=!1'
+
+    # Flush queued ICE candidates once setAnswer receives the WHEP location; otherwise a >2s launch misses the 2s timer after gathering completes
+    substituteInPlace $out/share/moonlight-web-stream/static/stream.js \
+      --replace-fail \
+        'yield this.peer.setRemoteDescription({type:"answer",sdp:e.answerSdp})})' \
+        'yield this.peer.setRemoteDescription({type:"answer",sdp:e.answerSdp}),yield this.sendIceCandidates()})'
 
     makeWrapper $out/libexec/moonlight-web-stream/web-server $out/bin/moonlight-web-stream \
       --chdir $out/share/moonlight-web-stream
