@@ -24,6 +24,7 @@
     enable = true;
     vhost = "grafana.koin.fr";
   };
+  my.roles.monitoring-agent.enable = true;
   my.roles.seedbox = {
     enable = true;
     vhost = "torrent.koin.fr";

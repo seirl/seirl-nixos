@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, fleet, ... }:
 
 let
   cfg = config.my.roles.monitoring;
@@ -9,6 +9,32 @@ let
         (lib.attrValues config.security.acme.certs)
     )
   );
+
+  monitoredHosts = lib.attrNames (lib.filterAttrs (_: h: h.monitored or false) fleet.hosts);
+
+  nodeExporterDashboard = pkgs.fetchurl {
+    name = "node-exporter-full.json";
+    url = "https://grafana.com/api/dashboards/1860/revisions/46/download";
+    hash = "sha256-5Y3cXcU11MkB+U2pZIvD49Wue2946Y4YW86LKJlhzqM=";
+  };
+
+  smartctlDashboard = pkgs.fetchurl {
+    name = "smartctl-exporter.json";
+    url = "https://grafana.com/api/dashboards/22604/revisions/4/download";
+    hash = "sha256-ah36BdFIcaprUz39hRzuYVzfp3diEBckmalMaOls5kY=";
+  };
+
+  grafanaDashboards = pkgs.runCommand "grafana-dashboards" { nativeBuildInputs = [ pkgs.jq ]; } ''
+    mkdir -p $out
+    cp ${nodeExporterDashboard} $out/node-exporter-full.json
+    jq 'del(.__inputs) | .templating.list = [{
+      name: "DS_PROMETHEUS",
+      type: "datasource",
+      query: "prometheus",
+      hide: 2,
+      refresh: 1
+    }] + (.templating.list // [])' ${smartctlDashboard} > $out/smartctl-exporter.json
+  '';
 in
 {
   options = {
@@ -49,13 +75,6 @@ in
       enable = true;
       listenAddress = "127.0.0.1";
       port = 9001;
-
-      exporters.node = {
-        enable = true;
-        listenAddress = "127.0.0.1";
-        port = 9002;
-        enabledCollectors = [ "systemd" ];
-      };
 
       exporters.blackbox = {
         enable = true;
@@ -118,13 +137,6 @@ in
               name = "system";
               rules = [
                 {
-                  alert = "TargetDown";
-                  expr = ''up{always_on="true"} == 0'';
-                  for = "15m";
-                  labels.severity = "critical";
-                  annotations.summary = "Prometheus target {{ $labels.job }} ({{ $labels.instance }}) is down";
-                }
-                {
                   alert = "SystemdUnitFailed";
                   expr = ''node_systemd_unit_state{state="failed"} == 1'';
                   for = "15m";
@@ -137,6 +149,60 @@ in
                   for = "15m";
                   labels.severity = "warning";
                   annotations.summary = ''Low disk space on {{ $labels.instance }} ({{ $labels.mountpoint }}): {{ printf "%.1f" $value }}% free'';
+                }
+                {
+                  alert = "SoftwareRaidDegraded";
+                  expr = ''node_md_disks_required > ignoring(state) node_md_disks{state="active"}'';
+                  for = "5m";
+                  labels.severity = "critical";
+                  annotations.summary = "Software RAID array {{ $labels.device }} is degraded on {{ $labels.instance }}";
+                }
+              ];
+            }
+            {
+              name = "smart";
+              rules = [
+                {
+                  alert = "SmartStatusFailed";
+                  expr = "smartctl_device_smart_status == 0";
+                  for = "5m";
+                  labels.severity = "critical";
+                  annotations.summary = "SMART health check failed for {{ $labels.device }} on {{ $labels.instance }}";
+                }
+                {
+                  alert = "SmartCriticalWarning";
+                  expr = "smartctl_device_critical_warning > 0";
+                  for = "5m";
+                  labels.severity = "critical";
+                  annotations.summary = "NVMe critical warning for {{ $labels.device }} on {{ $labels.instance }}";
+                }
+                {
+                  alert = "SmartMediaErrors";
+                  expr = "increase(smartctl_device_media_errors[1h]) > 0";
+                  for = "0m";
+                  labels.severity = "warning";
+                  annotations.summary = "NVMe media errors increasing for {{ $labels.device }} on {{ $labels.instance }}";
+                }
+                {
+                  alert = "SmartAvailableSpareLow";
+                  expr = "smartctl_device_available_spare < smartctl_device_available_spare_threshold";
+                  for = "15m";
+                  labels.severity = "critical";
+                  annotations.summary = "NVMe available spare ({{ $value }}%) below threshold for {{ $labels.device }} on {{ $labels.instance }}";
+                }
+                {
+                  alert = "SmartSataBadSectors";
+                  expr = ''smartctl_device_attribute{attribute_name=~"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable", attribute_value_type="raw"} > 0'';
+                  for = "15m";
+                  labels.severity = "warning";
+                  annotations.summary = "SMART {{ $labels.attribute_name }} = {{ $value }} for {{ $labels.device }} on {{ $labels.instance }}";
+                }
+                {
+                  alert = "SmartHighTemperature";
+                  expr = ''smartctl_device_temperature{temperature_type="current"} > 70'';
+                  for = "15m";
+                  labels.severity = "warning";
+                  annotations.summary = "High drive temperature ({{ $value }}°C) for {{ $labels.device }} on {{ $labels.instance }}";
                 }
               ];
             }
@@ -165,10 +231,16 @@ in
 
       scrapeConfigs = [
         {
-          job_name = config.networking.hostName;
+          job_name = "node";
           static_configs = [{
-            targets = [ "127.0.0.1:${toString config.services.prometheus.exporters.node.port}" ];
-            labels.always_on = "true";
+            targets = map (h: "${h}:${toString config.services.prometheus.exporters.node.port}") monitoredHosts;
+          }];
+        }
+        {
+          job_name = "smartctl";
+          scrape_interval = "60s";
+          static_configs = [{
+            targets = map (h: "${h}:${toString config.services.prometheus.exporters.smartctl.port}") monitoredHosts;
           }];
         }
         {
@@ -177,7 +249,6 @@ in
           params.module = [ "tls_connect" ];
           static_configs = [{
             targets = tlsTargets;
-            labels.always_on = "true";
           }];
           relabel_configs = [
             {
@@ -225,6 +296,12 @@ in
             type = "alertmanager";
             url = "http://127.0.0.1:${toString config.services.prometheus.alertmanager.port}";
             jsonData.implementation = "prometheus";
+          }
+        ];
+        dashboards.settings.providers = [
+          {
+            name = "default";
+            options.path = grafanaDashboards;
           }
         ];
       };

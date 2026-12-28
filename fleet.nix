@@ -30,6 +30,7 @@
         externalIp = ipv4;
         publicKey = "BmectuKYQgE0CHyfU8OlKyxfwXSds6JustGUEJCnYUs=";
       };
+      monitored = true;
     };
 
     dalaran = {
@@ -38,6 +39,7 @@
         id = 2;
         publicKey = "DTAFYlb1QnIbEl22j3PiA2JBnwLunqiyR9jJ4R3Bmzw=";
       };
+      monitored = true;
     };
 
     redridge = {
@@ -46,6 +48,7 @@
         id = 3;
         publicKey = "WjYll9aqjlQGc9x1Pqs0ieLjBA6fc4+jWDQIzo3qdzE=";
       };
+      monitored = true;
     };
 
     buzzard = {

@@ -9,6 +9,7 @@
   system.stateVersion = "22.11";
 
   my.roles.vpn-peer.enable = true;
+  my.roles.monitoring-agent.enable = true;
 
   my.roles.gaming.enable = true;
   my.roles.graphical.enable = true;

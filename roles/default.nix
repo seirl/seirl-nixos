@@ -11,12 +11,12 @@
     ./irc-client.nix
     ./laptop.nix
     ./monitoring.nix
+    ./monitoring-agent.nix
     ./moonlight-web-stream.nix
     ./nginx.nix
     ./nvidia.nix
     ./samba_server.nix
     ./seedbox.nix
-    ./smartd.nix
     ./vpn-peer.nix
     ./webuser.nix
   ];

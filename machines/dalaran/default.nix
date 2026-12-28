@@ -35,7 +35,7 @@
   my.roles.nvidia.enable = true;
   my.roles.nvidia.enableCuda = true;
   my.roles.samba_server.enable = true;
-  my.roles.smartd.enable = true;
+  my.roles.monitoring-agent.enable = true;
 
   environment.systemPackages = with pkgs; [
     anki-bin
