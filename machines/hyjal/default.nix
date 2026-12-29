@@ -41,7 +41,9 @@
   };
   my.roles.backup = {
     enable = true;
-    postgresqlDatabases = [ config.services.dawarich.database.name ];
+    restic.dawarich = {
+      postgresqlDatabases = [ config.services.dawarich.database.name ];
+    };
   };
 
   # Pin version, upgrades are manual.

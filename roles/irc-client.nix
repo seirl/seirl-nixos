@@ -68,11 +68,13 @@ in
       };
     };
 
-    my.roles.backup.paths = lib.concatMap
-      (u: [
-        "${u.home}/.local/share/weechat"
-        "${u.home}/.config/weechat"
-      ])
-      cfg.users;
+    my.roles.backup.restic.weechat = {
+      paths = lib.concatMap
+        (u: [
+          "${u.home}/.local/share/weechat"
+          "${u.home}/.config/weechat"
+        ])
+        cfg.users;
+    };
   };
 }

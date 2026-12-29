@@ -97,7 +97,9 @@ in
         ];
       };
 
-      my.roles.backup.postgresqlDatabases = [ "epiquote" ];
+      my.roles.backup.restic.epiquote = {
+        postgresqlDatabases = [ "epiquote" ];
+      };
 
       users.users.nginx.extraGroups = [ "secrets" ];
       services.nginx.virtualHosts."${cfg.vhost}" = {
