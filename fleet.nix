@@ -11,10 +11,6 @@
     };
   };
 
-  backup = {
-    gdriveRootFolderId = "1sIaDWYuFulfM8_Euqakp5fruoM1j_B_5";
-  };
-
   dns = {
     zones = [ "koin.fr" "epiquote.fr" ];
   };
