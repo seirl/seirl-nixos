@@ -127,8 +127,8 @@ in
         Description = "Periodically upload WoW screenshots to Google Drive";
       };
       Timer = {
-        OnCalendar = "*:00/30:00";
-        RandomizedDelaySec = "2m";
+        OnCalendar = "daily";
+        RandomizedDelaySec = "1h";
         Persistent = true;
       };
       Install.WantedBy = [ "timers.target" ];
