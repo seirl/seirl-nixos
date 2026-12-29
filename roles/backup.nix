@@ -124,7 +124,7 @@ let
       };
 
       config = lib.mkIf hasPgDbs {
-        paths = [ pgDumpDir ];
+        paths = map (db: "${pgDumpDir}/${db}.dump") config.postgresqlDatabases;
         after = [ "postgresql.service" ];
         requires = [ "postgresql.service" ];
 
