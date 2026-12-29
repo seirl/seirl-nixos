@@ -118,7 +118,7 @@ in
       Service = {
         Type = "oneshot";
         ExecStartPre = lib.getExe wowShardScreenshots;
-        ExecStart = "${config.programs.rclone.package}/bin/rclone copy -v \"${wowScreenshotsDir}\" gdrive,root_folder_id=${wowScreenshotsGdriveFolderId}:";
+        ExecStart = "${config.programs.rclone.package}/bin/rclone copy -v --ignore-existing \"${wowScreenshotsDir}\" gdrive,root_folder_id=${wowScreenshotsGdriveFolderId}:";
       };
     };
 
