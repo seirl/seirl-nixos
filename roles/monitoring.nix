@@ -46,6 +46,139 @@ let
       refresh: 1
     }] + (.templating.list // [])' ${smartctlDashboard} > $out/smartctl-exporter.json
   '';
+
+  homeDashboard = pkgs.writeText "home.json" (builtins.toJSON {
+    title = "Home";
+    uid = "home";
+    schemaVersion = 39;
+    editable = false;
+    refresh = "30s";
+    links = [
+      { title = "Alert Rules"; type = "link"; url = "/alerting/list"; }
+      { title = "Alertmanager"; type = "link"; url = "/alerting/groups?alertmanager=Alertmanager"; }
+    ];
+    panels = [
+      {
+        id = 1;
+        title = "Hosts";
+        type = "stat";
+        gridPos = { x = 0; y = 0; w = 24; h = 4; };
+        targets = [{
+          expr = ''label_replace(up{job="node"}, "host", "$1", "instance", "([^:]+).*")'';
+          instant = true;
+          legendFormat = "{{host}}";
+        }];
+        options = {
+          colorMode = "value";
+          graphMode = "none";
+          textMode = "value_and_name";
+          wideLayout = false;
+          justifyMode = "center";
+          reduceOptions.calcs = [ "lastNotNull" ];
+        };
+        fieldConfig.defaults = {
+          mappings = [{
+            type = "value";
+            options = {
+              "0" = { text = "DOWN"; color = "red"; };
+              "1" = { text = "UP"; color = "green"; };
+            };
+          }];
+          links = [{
+            title = "Open Node Exporter Full";
+            url = "/d/rYdddlPWk/node-exporter-full?var-nodename=\${__field.labels.host}&var-node=\${__field.labels.instance}";
+          }];
+        };
+      }
+      {
+        id = 2;
+        title = "Active Prometheus Alerts";
+        type = "table";
+        gridPos = { x = 0; y = 4; w = 15; h = 12; };
+        targets = [{ expr = ''ALERTS{alertstate=~"firing|pending"}''; instant = true; format = "table"; }];
+        transformations = [{
+          id = "organize";
+          options = {
+            excludeByName = {
+              Time = true;
+              __name__ = true;
+              Value = true;
+              job = true;
+              attribute_flags_long = true;
+              attribute_flags_short = true;
+              attribute_id = true;
+              attribute_value_type = true;
+            };
+            indexByName = {
+              alertname = 0;
+              severity = 1;
+              alertstate = 2;
+              instance = 3;
+              device = 4;
+              mountpoint = 5;
+              name = 6;
+              attribute_name = 7;
+            };
+            renameByName = {
+              alertname = "Alert";
+              severity = "Severity";
+              alertstate = "State";
+              instance = "Instance";
+            };
+          };
+        }];
+        fieldConfig.overrides = [
+          {
+            matcher = { id = "byName"; options = "Severity"; };
+            properties = [
+              { id = "custom.cellOptions"; value = { type = "color-background"; mode = "basic"; }; }
+              { id = "custom.width"; value = 95; }
+              {
+                id = "mappings";
+                value = [{
+                  type = "value";
+                  options = {
+                    critical = { color = "red"; };
+                    warning = { color = "orange"; };
+                  };
+                }];
+              }
+            ];
+          }
+          {
+            matcher = { id = "byName"; options = "State"; };
+            properties = [
+              { id = "custom.cellOptions"; value = { type = "color-background"; mode = "basic"; }; }
+              { id = "custom.width"; value = 85; }
+              {
+                id = "mappings";
+                value = [{
+                  type = "value";
+                  options = {
+                    firing = { color = "red"; };
+                    pending = { color = "orange"; };
+                  };
+                }];
+              }
+            ];
+          }
+        ];
+      }
+      {
+        id = 3;
+        title = "Dashboards";
+        type = "dashlist";
+        gridPos = { x = 15; y = 4; w = 9; h = 12; };
+        options = {
+          showSearch = true;
+          showStarred = false;
+          showRecentlyViewed = false;
+          showHeadings = false;
+          maxItems = 20;
+        };
+      }
+    ];
+  });
 in
 {
   options = {
@@ -364,6 +497,7 @@ in
           admin_password = grafanaFileProviderSecret "grafana/admin_password";
           secret_key = grafanaFileProviderSecret "grafana/secret_key";
         };
+        dashboards.default_home_dashboard_path = "${homeDashboard}";
         database.wal = true;
       };
       provision = {
