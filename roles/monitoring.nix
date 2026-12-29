@@ -498,6 +498,17 @@ in
           secret_key = grafanaFileProviderSecret "grafana/secret_key";
         };
         dashboards.default_home_dashboard_path = "${homeDashboard}";
+        plugins = {
+          preinstall_disabled = true;
+          disable_plugins = lib.concatStringsSep "," [
+            "grafana-assistantonboarding-app"
+            "grafana-advisor-app"
+            "grafana-metricsdrilldown-app"
+            "grafana-lokiexplore-app"
+            "grafana-exploretraces-app"
+            "grafana-pyroscope-app"
+          ];
+        };
         database.wal = true;
       };
       provision = {
