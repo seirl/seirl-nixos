@@ -183,16 +183,32 @@ let
         '' else null;
     };
 
+  retryUnitConfig = {
+    StartLimitBurst = 3;
+    StartLimitIntervalSec = "10m";
+  };
+
+  retryServiceConfig = {
+    Restart = "on-failure";
+    RestartSec = "2m";
+  };
+
   mkResticSystemdService = name: job:
     let
       targetCfg = targets.${job.target};
       rcloneConfigFile = targetCfg.rcloneConfigFile or null;
     in
-    lib.nameValuePair "restic-backups-${name}" ({
+    lib.nameValuePair "restic-backups-${name}" {
       path = targetCfg.extraPath or [ ];
       inherit (job) after requires;
+      unitConfig =
+        retryUnitConfig
+        // lib.optionalAttrs (job.conditionPathIsDirectory != null) {
+          ConditionPathIsDirectory = job.conditionPathIsDirectory;
+        };
       serviceConfig =
-        lib.optionalAttrs (rcloneConfigFile != null)
+        retryServiceConfig
+        // lib.optionalAttrs (rcloneConfigFile != null)
           {
             # Override RCLONE_CONFIG in systemd only (serviceConfig is emitted after
             # environment) so the service writes OAuth refreshes to PrivateTmp while
@@ -205,9 +221,7 @@ let
         // lib.optionalAttrs (job.workingDirectory != null) {
           WorkingDirectory = job.workingDirectory;
         };
-    } // lib.optionalAttrs (job.conditionPathIsDirectory != null) {
-      unitConfig.ConditionPathIsDirectory = job.conditionPathIsDirectory;
-    });
+    };
 
   mkAssetsSystemdService = name: job:
     let
@@ -226,24 +240,29 @@ let
       environment = lib.optionalAttrs (rcloneConfigFile != null) {
         RCLONE_CONFIG = "/tmp/rclone.conf";
       };
-      serviceConfig = {
-        Type = "oneshot";
-        User = job.user;
-        PrivateTmp = true;
-        ExecStart = utils.escapeSystemdExecArgs [
-          "${pkgs.rclone}/bin/rclone"
-          "copy"
-          "-v"
-          "--ignore-existing"
-          job.path
-          (targetCfg.mkAssetsDestination name)
-        ];
-      } // lib.optionalAttrs (job.user != "root") {
-        SupplementaryGroups = [ "backup" ];
-      };
-    }
-    // lib.optionalAttrs (job.conditionPathIsDirectory != null) {
-      unitConfig.ConditionPathIsDirectory = job.conditionPathIsDirectory;
+      unitConfig =
+        retryUnitConfig
+          // lib.optionalAttrs (job.conditionPathIsDirectory != null) {
+          ConditionPathIsDirectory = job.conditionPathIsDirectory;
+        };
+      serviceConfig =
+        retryServiceConfig
+          // {
+          Type = "oneshot";
+          User = job.user;
+          PrivateTmp = true;
+          ExecStart = utils.escapeSystemdExecArgs [
+            "${pkgs.rclone}/bin/rclone"
+            "copy"
+            "-v"
+            "--ignore-existing"
+            job.path
+            (targetCfg.mkAssetsDestination name)
+          ];
+        }
+          // lib.optionalAttrs (job.user != "root") {
+          SupplementaryGroups = [ "backup" ];
+        };
     }
     // lib.optionalAttrs (preStartSteps != [ ]) {
       preStart = ''
