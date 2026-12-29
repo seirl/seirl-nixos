@@ -161,6 +161,34 @@ in
                   annotations.summary = ''Low disk space on {{ $labels.instance }} ({{ $labels.mountpoint }}): {{ printf "%.1f" $value }}% free'';
                 }
                 {
+                  alert = "FilesystemReadOnly";
+                  expr = ''node_filesystem_readonly{fstype!~"tmpfs|ramfs|overlay|squashfs|fuse\\..*",mountpoint!~"/nix/store|/run/media/.*"} == 1'';
+                  for = "5m";
+                  labels.severity = "critical";
+                  annotations.summary = "Filesystem {{ $labels.mountpoint }} is read-only on {{ $labels.instance }}";
+                }
+                {
+                  alert = "InodesLow";
+                  expr = ''(node_filesystem_files_free{fstype!~"tmpfs|ramfs|overlay|squashfs|fuse\\..*",mountpoint!~"/run/media/.*"} / node_filesystem_files{fstype!~"tmpfs|ramfs|overlay|squashfs|fuse\\..*",mountpoint!~"/run/media/.*"}) * 100 < 10 and node_filesystem_files > 0 and node_filesystem_readonly == 0'';
+                  for = "15m";
+                  labels.severity = "warning";
+                  annotations.summary = ''Low free inodes on {{ $labels.instance }} ({{ $labels.mountpoint }}): {{ printf "%.1f" $value }}% free'';
+                }
+                {
+                  alert = "OomKillDetected";
+                  expr = "increase(node_vmstat_oom_kill[15m]) > 0";
+                  for = "0m";
+                  labels.severity = "warning";
+                  annotations.summary = "OOM kill detected on {{ $labels.instance }}";
+                }
+                {
+                  alert = "ClockUnsynchronized";
+                  expr = "node_timex_sync_status == 0 or abs(node_timex_offset_seconds) > 0.5";
+                  for = "30m";
+                  labels.severity = "warning";
+                  annotations.summary = "Clock unsynchronized or skewed on {{ $labels.instance }}";
+                }
+                {
                   alert = "SoftwareRaidDegraded";
                   expr = ''node_md_disks_required > ignoring(state) node_md_disks{state="active"}'';
                   for = "5m";
