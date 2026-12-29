@@ -150,9 +150,12 @@ in
                   labels.severity = "warning";
                   annotations.summary = "Systemd user unit {{ $labels.name }} failed on {{ $labels.instance }}";
                 }
+                # Require both < 10% and < 50 GiB free so small mounts (/boot, /) still
+                # alert proportionally while large data drives (/srv/data1) don't page
+                # when hundreds of GiB remain free; exclude removable media mounts.
                 {
                   alert = "DiskSpaceLow";
-                  expr = ''(node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|overlay|squashfs|fuse\\..*"} / node_filesystem_size_bytes{fstype!~"tmpfs|ramfs|overlay|squashfs|fuse\\..*"}) * 100 < 10 and node_filesystem_readonly == 0'';
+                  expr = ''(node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|overlay|squashfs|fuse\\..*",mountpoint!~"/run/media/.*"} / node_filesystem_size_bytes{fstype!~"tmpfs|ramfs|overlay|squashfs|fuse\\..*",mountpoint!~"/run/media/.*"}) * 100 < 10 and node_filesystem_avail_bytes < 50 * 1024^3 and node_filesystem_readonly == 0'';
                   for = "15m";
                   labels.severity = "warning";
                   annotations.summary = ''Low disk space on {{ $labels.instance }} ({{ $labels.mountpoint }}): {{ printf "%.1f" $value }}% free'';
