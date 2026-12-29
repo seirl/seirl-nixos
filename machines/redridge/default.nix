@@ -12,6 +12,7 @@
   my.roles.monitoring-agent.enable = true;
 
   my.roles.gaming.enable = true;
+  my.roles.backup.enable = true;
   my.roles.graphical.enable = true;
   my.roles.nvidia.enable = true;
   hardware.nvidia.open = false;

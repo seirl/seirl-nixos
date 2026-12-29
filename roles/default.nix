@@ -6,7 +6,7 @@
     ./crowdbar.nix
     ./ecryptfs.nix
     ./epiquote.nix
-    ./gaming.nix
+    ./gaming
     ./graphical.nix
     ./irc-client.nix
     ./laptop.nix

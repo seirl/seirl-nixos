@@ -1,8 +1,8 @@
 { config, lib, pkgs, ... }:
 
 let
-  cfg = config.my.roles.gaming;
-  moonshineUser = "seirl";
+  gamingCfg = config.my.roles.gaming;
+  cfg = gamingCfg.streaming;
 
   fontsConf = pkgs.makeFontsConf {
     fontDirectories = [ pkgs.dejavu_fonts ];
@@ -57,7 +57,7 @@ let
       pkgs.openssl
     ];
     text = ''
-      dir="${config.users.users.${moonshineUser}.home}/.config/moonshine"
+      dir="${config.users.users.${gamingCfg.user}.home}/.config/moonshine"
       cert="$dir/cert.pem"
       key="$dir/key.pem"
       if [ -f "$cert" ] && [ -f "$key" ]; then
@@ -92,27 +92,17 @@ let
   };
 in
 {
-  options.my.roles.gaming = {
-    enable = lib.mkEnableOption "Gaming computer";
+  options.my.roles.gaming.streaming = {
+    enable = lib.mkEnableOption "Moonshine game streaming";
   };
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages = with pkgs; [
-      pkgs.wineWow64Packages.staging
-      winetricks
       sway
       moonshine-enter-pin
     ];
 
-    hardware.graphics.enable32Bit = true;
-    programs.steam = {
-      enable = true;
-      remotePlay.openFirewall = true;
-      dedicatedServer.openFirewall = true;
-    };
-
     networking.firewall.allowedTCPPorts = [
-      7777
       # Moonshine / Moonlight GameStream
       47984
       47989
@@ -121,7 +111,6 @@ in
     networking.firewall.allowedUDPPorts = [
       7
       9
-      7777
       # Moonshine / Moonlight GameStream
       47998
       47999
@@ -132,7 +121,7 @@ in
 
     services.moonshine = {
       enable = true;
-      user = moonshineUser;
+      user = gamingCfg.user;
       settings = {
         name = config.networking.hostName;
         stream.video = {
@@ -155,7 +144,7 @@ in
           }
           {
             title = "World of Warcraft";
-            command = [ "${pkgs.foot}/bin/foot" "/etc/profiles/per-user/seirl/bin/wow" ];
+            command = [ "${pkgs.foot}/bin/foot" "/etc/profiles/per-user/${gamingCfg.user}/bin/wow" ];
             stderr = "journal";
             boxart = "${mkBoxart "wow" "#1c2436" "#7a5c1e" "World of Warcraft"}";
           }
@@ -167,35 +156,12 @@ in
         ];
       };
     };
-    systemd.services."moonshine@${moonshineUser}".serviceConfig.ExecStartPre = lib.getExe moonshine-ensure-cert;
+    systemd.services."moonshine@${gamingCfg.user}".serviceConfig.ExecStartPre = lib.getExe moonshine-ensure-cert;
 
     services.avahi.enable = true;
     services.avahi.settings.publish = {
       disable-user-service-publishing = false;
       publish-addresses = true;
     };
-
-    # Steam games SSL fix.
-    #
-    # Some games like Drawful 2 are statically linked with a version of openssl
-    # which, for some reason, cannot use the bundled
-    # /etc/ssl/certs/ca-certificates.crt file, but instead looks up the
-    # unbundled/hashed version of the same certificate. NixOS does not provide
-    # this hashed certificate by default (see discussion in
-    # https://github.com/NixOS/nixpkgs/pull/303265). We work around this by
-    # extracting the cacert.hashed certificates to /etc/ssl/certs, which the
-    # game looks up.
-    environment.etc =
-      let
-        hashed = "${pkgs.cacert.hashed}/etc/ssl/certs";
-      in
-      lib.mapAttrs'
-        (name: _: {
-          name = "ssl/certs/${name}";
-          value = {
-            source = "${hashed}/${name}";
-          };
-        })
-        (builtins.readDir hashed);
   };
 }

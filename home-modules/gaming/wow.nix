@@ -9,24 +9,7 @@ let
   wowWinePrefix = "${config.xdg.dataHome}/wineprefixes/wow";
   wowFlavor = "retail";
   wowAddonDir = "${wowSharedPath}/_${wowFlavor}_/Interface/AddOns";
-  wowScreenshotsDir = "${wowSharedPath}/_${wowFlavor}_/Screenshots";
-  wowScreenshotsGdriveFolderId = "1K-gemWIgIdbTrYJm9EDCdDSge3MKEosu";
   wowBackupScript = "${config.home.homeDirectory}/wow-config/sync.sh";
-
-  wowShardScreenshots = pkgs.writeShellApplication {
-    name = "wow-shard-screenshots";
-    runtimeInputs = [ pkgs.coreutils ];
-    text = ''
-      shopt -s nullglob
-      for f in "${wowScreenshotsDir}"/WoWScrnShot_[0-9][0-9][0-9][0-9][0-9][0-9]_*.*; do
-        [ -f "$f" ] || continue
-        d="''${f##*/WoWScrnShot_}"
-        year="20''${d:4:2}"
-        mkdir -p "${wowScreenshotsDir}/$year"
-        mv -nv "$f" "${wowScreenshotsDir}/$year/"
-      done
-    '';
-  };
 
   bnetSharedPath = "${config.xdg.dataHome}/wineprograms/Battle.net";
   bnetWinePrefix = "${config.xdg.dataHome}/wineprefixes/battlenet";
@@ -65,13 +48,6 @@ let
 in
 {
   config = lib.mkIf cfg.enable {
-    assertions = [
-      {
-        assertion = config.my.home.rclone.enable;
-        message = "my.home.gaming requires my.home.rclone.enable = true for WoW screenshot uploads.";
-      }
-    ];
-
     sops.secrets."instawow/access_tokens" = {
       path = "${config.xdg.configHome}/instawow/access_tokens.json";
     };
@@ -109,41 +85,11 @@ in
       };
     };
 
-    systemd.user.services.wow-screenshots-sync = {
-      Unit = {
-        Description = "Organize and upload WoW screenshots to Google Drive";
-        After = [ "network-online.target" "sops-nix.service" ];
-        ConditionPathIsDirectory = wowScreenshotsDir;
-      };
-      Service = {
-        Type = "oneshot";
-        ExecStartPre = lib.getExe wowShardScreenshots;
-        ExecStart = "${config.programs.rclone.package}/bin/rclone copy -v --ignore-existing \"${wowScreenshotsDir}\" gdrive,root_folder_id=${wowScreenshotsGdriveFolderId}:";
-      };
-    };
-
-    systemd.user.timers.wow-screenshots-sync = {
-      Unit = {
-        Description = "Periodically upload WoW screenshots to Google Drive";
-      };
-      Timer = {
-        OnCalendar = "daily";
-        RandomizedDelaySec = "1h";
-        Persistent = true;
-      };
-      Install.WantedBy = [ "timers.target" ];
-    };
-
     home.packages = [
-      (pkgs.writeShellScriptBin "wow-screenshots-sync" ''
-        exec ${pkgs.systemd}/bin/systemctl --user start wow-screenshots-sync.service
-      '')
-
       (pkgs.writeShellScriptBin "wow" ''
         set -e
         ${wowBackupScript}
         cleanup() {
-          ${pkgs.systemd}/bin/systemctl --user start --no-block wow-screenshots-sync.service || true
           ${wowBackupScript}
         }
         trap cleanup EXIT INT TERM

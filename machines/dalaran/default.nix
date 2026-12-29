@@ -18,6 +18,7 @@
   };
 
   my.roles.gaming.enable = true;
+  my.roles.backup.enable = true;
   my.roles.moonlight-web-stream = {
     enable = true;
     openWebrtcFirewall = true;

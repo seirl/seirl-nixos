@@ -192,12 +192,13 @@ let
       path = targetCfg.extraPath or [ ];
       inherit (job) after requires;
       serviceConfig =
-        lib.optionalAttrs (rcloneConfigFile != null) {
-          # Override RCLONE_CONFIG in systemd only (serviceConfig is emitted after
-          # environment) so the service writes OAuth refreshes to PrivateTmp while
-          # the restic-<name> CLI wrapper keeps reading the sops template directly.
-          Environment = [ "RCLONE_CONFIG=/tmp/rclone.conf" ];
-        }
+        lib.optionalAttrs (rcloneConfigFile != null)
+          {
+            # Override RCLONE_CONFIG in systemd only (serviceConfig is emitted after
+            # environment) so the service writes OAuth refreshes to PrivateTmp while
+            # the restic-<name> CLI wrapper keeps reading the sops template directly.
+            Environment = [ "RCLONE_CONFIG=/tmp/rclone.conf" ];
+          }
         // lib.optionalAttrs (job.user != "root") {
           SupplementaryGroups = [ "backup" ];
         }
@@ -260,6 +261,12 @@ let
       wantedBy = [ "timers.target" ];
       inherit (job) timerConfig;
     };
+
+  nonRootJobUnits =
+    lib.mapAttrsToList (name: job: { unit = "restic-backups-${name}.service"; inherit (job) user; })
+      (lib.filterAttrs (_: job: job.user != "root") cfg.restic)
+    ++ lib.mapAttrsToList (name: job: { unit = "backup-assets-${name}.service"; inherit (job) user; })
+      (lib.filterAttrs (_: job: job.user != "root") cfg.assets);
 in
 {
   options.my.roles.backup = {
@@ -327,5 +334,22 @@ in
       // lib.mapAttrs' mkAssetsSystemdService cfg.assets;
     systemd.timers = lib.mapAttrs' mkAssetsSystemdTimer
       (lib.filterAttrs (_: job: job.timerConfig != null) cfg.assets);
+
+    security.polkit = lib.mkIf (nonRootJobUnits != [ ]) {
+      enable = true;
+      extraConfig =
+        let
+          allowedChecks = lib.concatMapStringsSep "\n"
+            (entry: "  if (subject.user === ${builtins.toJSON entry.user} && unit === ${builtins.toJSON entry.unit}) return polkit.Result.YES;")
+            nonRootJobUnits;
+        in
+        ''
+          polkit.addRule(function(action, subject) {
+            if (action.id !== "org.freedesktop.systemd1.manage-units") return;
+            var unit = action.lookup("unit");
+          ${allowedChecks}
+          });
+        '';
+    };
   };
 }
