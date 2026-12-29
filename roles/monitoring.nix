@@ -530,7 +530,6 @@ in
         dashboards.settings.providers = [
           {
             name = "default";
-            folder = "Monitoring";
             options.path = grafanaDashboards;
           }
         ];
