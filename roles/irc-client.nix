@@ -3,6 +3,14 @@
 let
   cfg = config.my.roles.irc-client;
   relayPort = 9201;
+  weechat = pkgs.weechat.override {
+    configure = { availablePlugins, ... }: {
+      scripts = with pkgs.weechatScripts; [
+        wee-slack
+        # weechat-matrix
+      ];
+    };
+  };
 in
 {
   options.my.roles.irc-client = {
@@ -22,22 +30,9 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    environment.systemPackages = with pkgs; [
+    environment.systemPackages = [
       weechat
-      tmux
-    ];
-
-    nixpkgs.overlays = [
-      (self: super: {
-        weechat = super.weechat.override {
-          configure = { availablePlugins, ... }: {
-            scripts = with super.weechatScripts; [
-              wee-slack
-              # weechat-matrix
-            ];
-          };
-        };
-      })
+      pkgs.tmux
     ];
 
     systemd.user.services.weechat = {
@@ -47,7 +42,7 @@ in
       serviceConfig = {
         Type = "forking";
         Environment = [ "TMUX_TMPDIR=%t" ];
-        ExecStart = "${pkgs.tmux}/bin/tmux -2 new-session -d -s irc ${pkgs.weechat}/bin/weechat --upgrade \\; set status off";
+        ExecStart = "${pkgs.tmux}/bin/tmux -2 new-session -d -s irc ${weechat}/bin/weechat --upgrade \\; set status off";
         ExecStop = "${pkgs.tmux}/bin/tmux kill-session -t irc";
       };
       wantedBy = [ "default.target" ];

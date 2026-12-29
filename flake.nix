@@ -58,14 +58,23 @@
       colmena =
         let
           machines = import ./machines;
+          overlays = [
+            self.overlays.default
+            inputs.nur.overlays.default
+          ];
+          mkPkgs = { config ? { }, ... }@args: import nixpkgs ({
+            inherit overlays;
+          } // args // {
+            config = { allowUnfree = true; } // config;
+          });
+          defaultPkgs = mkPkgs { system = "x86_64-linux"; };
         in
         {
           meta = {
-            nixpkgs = import nixpkgs {
-              system = "x86_64-linux";
-            };
+            nixpkgs = defaultPkgs;
             specialArgs = {
               inherit (self) fleet;
+              inherit nixpkgs mkPkgs;
             };
           };
           defaults = { pkgs, name, fleet, ... }: {
@@ -74,12 +83,8 @@
             imports = [
               inputs.home-manager.nixosModules.home-manager
               inputs.sops-nix.nixosModules.sops
-              inputs.nur.modules.nixos.default
               ./common
               ./roles
-            ];
-            nixpkgs.overlays = [
-              self.overlays.default
             ];
             home-manager.sharedModules = [
               inputs.sops-nix.homeManagerModules.sops
@@ -98,6 +103,13 @@
 
             home-manager.useUserPackages = true;
             home-manager.useGlobalPkgs = true;
+
+            # Reuse defaultPkgs directly instead of letting Colmena's nixpkgsModule
+            # re-instantiate nixpkgs per node. Machines needing a different platform
+            # or config can override `nixpkgs.pkgs = mkPkgs { ... };`.
+            nixpkgs.pkgs = nixpkgs.lib.mkDefault defaultPkgs;
+            nixpkgs.config = nixpkgs.lib.mkForce { };
+            nixpkgs.overlays = nixpkgs.lib.mkForce [ ];
           };
         } // machines;
 

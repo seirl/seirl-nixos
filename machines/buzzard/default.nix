@@ -1,4 +1,4 @@
-{ name, config, pkgs, ... }:
+{ name, config, pkgs, mkPkgs, ... }:
 
 {
   imports = [
@@ -7,9 +7,11 @@
 
   system.stateVersion = "22.11";
 
-  nixpkgs.config.allowUnsupportedSystem = true;
-  nixpkgs.hostPlatform.system = "armv6l-linux";
-  nixpkgs.buildPlatform.system = "x86_64-linux";
+  nixpkgs.pkgs = mkPkgs {
+    localSystem = "x86_64-linux";
+    crossSystem = "armv6l-linux";
+    config.allowUnsupportedSystem = true;
+  };
 
   time.timeZone = "Europe/Paris";
 }

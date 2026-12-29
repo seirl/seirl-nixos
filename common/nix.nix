@@ -1,13 +1,14 @@
-{ lib, pkgs, ... }:
+{ nixpkgs, ... }:
 
 {
-  nixpkgs.config.allowUnfree = true;
   nix.settings.trusted-users = [ "root" "@wheel" ];
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
   # Set default nixpkgs to the pinned flake-installed version.
-  environment.etc.nixpkgs.source = lib.cleanSource pkgs.path;
+  environment.etc.nixpkgs.source = nixpkgs.outPath;
   nix.nixPath = [ "nixpkgs=/etc/nixpkgs" ];
+
+  documentation.nixos.enable = false;
 
   nix.gc = {
     automatic = true;
