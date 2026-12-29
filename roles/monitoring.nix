@@ -164,6 +164,20 @@ in
                   labels.severity = "critical";
                   annotations.summary = "Software RAID array {{ $labels.device }} is degraded on {{ $labels.instance }}";
                 }
+                {
+                  alert = "RebootRequired";
+                  expr = "nixos_reboot_required == 1";
+                  for = "24h";
+                  labels.severity = "warning";
+                  annotations.summary = "Reboot required on {{ $labels.instance }} (kernel/initrd updated)";
+                }
+                {
+                  alert = "SystemUpdateOverdue";
+                  expr = "(time() - nixos_nixpkgs_last_modified_seconds) / 86400 > 60";
+                  for = "1h";
+                  labels.severity = "warning";
+                  annotations.summary = ''NixOS nixpkgs on {{ $labels.instance }} is {{ printf "%.0f" $value }} days old'';
+                }
               ];
             }
             {

@@ -1,8 +1,9 @@
-{ name, config, lib, pkgs, fleet, ... }:
+{ name, config, lib, pkgs, fleet, nixpkgs, ... }:
 
 let
   cfg = config.my.roles.monitoring-agent;
   systemdUserExporterPort = 9558;
+  textfileDir = "/run/prometheus-node-exporter-textfile";
 in
 {
   options.my.roles.monitoring-agent = {
@@ -25,6 +26,47 @@ in
       enable = true;
       listenAddress = "";
       enabledCollectors = [ "systemd" ];
+      extraFlags = [ "--collector.textfile.directory=${textfileDir}" ];
+    };
+
+    systemd.services.prometheus-nixos-metrics = {
+      description = "Export NixOS reboot and update status metrics for Prometheus";
+      before = [ "prometheus-node-exporter.service" ];
+      wantedBy = [ "multi-user.target" ];
+      serviceConfig = {
+        Type = "oneshot";
+        User = config.services.prometheus.exporters.node.user;
+        Group = config.services.prometheus.exporters.node.group;
+        RuntimeDirectory = baseNameOf textfileDir;
+        RuntimeDirectoryPreserve = "yes";
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        PrivateNetwork = true;
+        NoNewPrivileges = true;
+      };
+      script = ''
+        booted="$(readlink /run/booted-system/{kernel,initrd,kernel-modules})"
+        current="$(readlink /run/current-system/{kernel,initrd,kernel-modules})"
+        [ "$booted" = "$current" ] && reboot_required=0 || reboot_required=1
+
+        cat > "${textfileDir}/.nixos.prom.tmp" <<EOF
+        # HELP nixos_reboot_required Whether the running kernel/initrd differs from the current NixOS system.
+        # TYPE nixos_reboot_required gauge
+        nixos_reboot_required $reboot_required
+        # HELP nixos_nixpkgs_last_modified_seconds Unix timestamp of the nixpkgs input in flake.lock.
+        # TYPE nixos_nixpkgs_last_modified_seconds gauge
+        nixos_nixpkgs_last_modified_seconds ${toString nixpkgs.lastModified}
+        EOF
+        mv "${textfileDir}/.nixos.prom.tmp" "${textfileDir}/nixos.prom"
+      '';
+    };
+
+    systemd.timers.prometheus-nixos-metrics = {
+      description = "Periodically refresh NixOS Prometheus textfile metrics";
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnUnitActiveSec = "15m";
+      };
     };
 
     services.prometheus.exporters.smartctl = {
