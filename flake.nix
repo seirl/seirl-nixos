@@ -168,13 +168,26 @@
               pkgs.ssh-to-age
               pkgs.home-manager
               pkgs.sops
-              (pkgs.writeShellScriptBin "setup-age-private-key" ''
-                mkdir -p ~/.config/sops/age
-                echo -n "SSH passphrase: "
-                read -s SSH_TO_AGE_PASSPHRASE
-                export SSH_TO_AGE_PASSPHRASE
-                ssh-to-age -private-key -i ~/.ssh/id_ed25519 > ~/.config/sops/age/keys.txt
-              '')
+              (pkgs.writeShellApplication {
+                name = "setup-age-private-key";
+                runtimeInputs = [ pkgs.ssh-to-age pkgs.coreutils ];
+                text = ''
+                  umask 077
+                  dir="$HOME/.config/sops/age"
+                  mkdir -p "$dir"
+                  chmod 700 "$dir"
+
+                  read -r -s -p "SSH passphrase: " SSH_TO_AGE_PASSPHRASE
+                  echo
+                  export SSH_TO_AGE_PASSPHRASE
+
+                  tmp="$(mktemp "$dir/keys.txt.XXXXXX")"
+                  trap 'rm -f "$tmp"' EXIT
+                  ssh-to-age -private-key -i "$HOME/.ssh/id_ed25519" > "$tmp"
+                  chmod 600 "$tmp"
+                  mv "$tmp" "$dir/keys.txt"
+                '';
+              })
             ];
           };
         }
