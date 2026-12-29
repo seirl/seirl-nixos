@@ -144,6 +144,13 @@ in
                   annotations.summary = "Systemd unit {{ $labels.name }} failed on {{ $labels.instance }}";
                 }
                 {
+                  alert = "SystemdUserUnitFailed";
+                  expr = ''systemd_unit_state{state="failed"} == 1'';
+                  for = "15m";
+                  labels.severity = "warning";
+                  annotations.summary = "Systemd user unit {{ $labels.name }} failed on {{ $labels.instance }}";
+                }
+                {
                   alert = "DiskSpaceLow";
                   expr = ''(node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|overlay|squashfs|fuse\\..*"} / node_filesystem_size_bytes{fstype!~"tmpfs|ramfs|overlay|squashfs|fuse\\..*"}) * 100 < 10 and node_filesystem_readonly == 0'';
                   for = "15m";
@@ -234,6 +241,12 @@ in
           job_name = "node";
           static_configs = [{
             targets = map (h: "${h}:${toString config.services.prometheus.exporters.node.port}") monitoredHosts;
+          }];
+        }
+        {
+          job_name = "systemd-user";
+          static_configs = [{
+            targets = map (h: "${h}:9558") monitoredHosts;
           }];
         }
         {

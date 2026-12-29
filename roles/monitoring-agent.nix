@@ -1,7 +1,8 @@
-{ name, config, lib, fleet, ... }:
+{ name, config, lib, pkgs, fleet, ... }:
 
 let
   cfg = config.my.roles.monitoring-agent;
+  systemdUserExporterPort = 9558;
 in
 {
   options.my.roles.monitoring-agent = {
@@ -31,9 +32,21 @@ in
       listenAddress = "";
     };
 
+    systemd.user.services.prometheus-systemd-user-exporter = {
+      description = "Prometheus systemd user exporter";
+      wantedBy = [ "default.target" ];
+      unitConfig.ConditionUser = "seirl";
+      serviceConfig = {
+        ExecStart = "${pkgs.prometheus-systemd-exporter}/bin/systemd_exporter --systemd.collector.user --web.listen-address=:${toString systemdUserExporterPort}";
+        Restart = "on-failure";
+        RestartSec = 5;
+      };
+    };
+
     networking.firewall.interfaces.wgseirl.allowedTCPPorts = [
       config.services.prometheus.exporters.node.port
       config.services.prometheus.exporters.smartctl.port
+      systemdUserExporterPort
     ];
   };
 }
