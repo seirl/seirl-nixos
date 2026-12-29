@@ -28,6 +28,8 @@
   my.roles.seedbox = {
     enable = true;
     vhost = "torrent.koin.fr";
+    downloadDir = "/srv/data1/transmission/Downloads";
+    incompleteDir = "/srv/data1/transmission/.incomplete";
   };
   my.roles.irc-client = {
     enable = true;

@@ -20,6 +20,14 @@
       fsType = "ext4";
     };
 
+  fileSystems."/srv/data1" =
+    {
+      device = "/dev/disk/by-uuid/094071b4-e841-4b89-9ece-394adc73e26b";
+      fsType = "ext4";
+      neededForBoot = false;
+      options = [ "nofail" ];
+    };
+
   swapDevices = [ ];
 
   # Enables DHCP on each ethernet and wireless interface. In case of scripted networking
