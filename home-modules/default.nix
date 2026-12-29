@@ -5,7 +5,7 @@
 
   imports = [
     ./alacritty.nix
-    ./gaming.nix
+    ./gaming
     ./git.nix
     ./glinux
     ./gnome-terminal.nix

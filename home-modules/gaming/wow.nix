@@ -64,10 +64,6 @@ let
   '';
 in
 {
-  options = {
-    my.home.gaming.enable = lib.mkEnableOption "Gaming profile";
-  };
-
   config = lib.mkIf cfg.enable {
     assertions = [
       {
@@ -165,10 +161,6 @@ in
         bnet_setup="${config.xdg.cacheHome}/Battle.net-Setup.exe"
         ${pkgs.wget}/bin/wget -O "$bnet_setup" 'https://downloader.battle.net/download/getInstaller?os=win&installer=Battle.net-Setup.exe'
         ${runBnet ''"$bnet_setup"''}
-      '')
-
-      (pkgs.writeShellScriptBin "satisfactory" ''
-        ${lib.getExe pkgs.steam} steam://rungameid/526870
       '')
     ];
   };
