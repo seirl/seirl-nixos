@@ -15,6 +15,8 @@
     zones = [ "koin.fr" "epiquote.fr" ];
   };
 
+  probes = import ./probes.nix;
+
   hosts = {
     hyjal = rec {
       publicHost = "hyjal.koin.fr";

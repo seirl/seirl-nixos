@@ -18,7 +18,7 @@ in
       }
       {
         assertion = fleet.hosts.${name}.monitored or false;
-        message = "my.roles.monitoring-agent requires fleet.hosts.${name}.monitored = true in fleet.nix.";
+        message = "my.roles.monitoring-agent requires fleet.hosts.${name}.monitored = true in infra/fleet.nix.";
       }
     ];
 

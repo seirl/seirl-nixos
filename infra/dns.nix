@@ -49,7 +49,7 @@ let
     name = "dns";
     runtimeInputs = [ pkgs.dnscontrol pkgs.sops ];
     text = ''
-      creds="!sops -d --output-type json $(printf %q "''${OVH_DNS_SECRETS_FILE:-${./secrets/ovh-dns.yaml}}")"
+      creds="!sops -d --output-type json $(printf %q "''${OVH_DNS_SECRETS_FILE:-${../secrets/ovh-dns.yaml}}")"
 
       case "''${1:-}" in
         preview) shift; dnscontrol preview --config ${checkedDnsConfig} --creds "$creds" "$@" ;;

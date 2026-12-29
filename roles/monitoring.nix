@@ -3,12 +3,23 @@
 let
   cfg = config.my.roles.monitoring;
   grafanaFileProviderSecret = secretName: "$__file{${config.sops.secrets."${secretName}".path}}";
-  tlsTargets = map (host: "${host}:443") (
-    lib.unique (
-      lib.concatMap (c: [ c.domain ] ++ c.extraDomainNames)
-        (lib.attrValues config.security.acme.certs)
-    )
-  );
+  tlsTargets = map (host: "${host}:443") fleet.probes.tls;
+  httpTargets = fleet.probes.http;
+
+  blackboxRelabelConfigs = [
+    {
+      source_labels = [ "__address__" ];
+      target_label = "__param_target";
+    }
+    {
+      source_labels = [ "__param_target" ];
+      target_label = "instance";
+    }
+    {
+      target_label = "__address__";
+      replacement = "127.0.0.1:${toString config.services.prometheus.exporters.blackbox.port}";
+    }
+  ];
 
   monitoredHosts = lib.attrNames (lib.filterAttrs (_: h: h.monitored or false) fleet.hosts);
 
@@ -81,10 +92,16 @@ in
         listenAddress = "127.0.0.1";
         port = 9115;
         configFile = pkgs.writeText "blackbox.yml" (builtins.toJSON {
-          modules.tls_connect = {
-            prober = "tcp";
-            timeout = "5s";
-            tcp.tls = true;
+          modules = {
+            tls_connect = {
+              prober = "tcp";
+              timeout = "5s";
+              tcp.tls = true;
+            };
+            http_2xx = {
+              prober = "http";
+              timeout = "10s";
+            };
           };
         });
       };
@@ -277,6 +294,18 @@ in
                 }
               ];
             }
+            {
+              name = "http";
+              rules = [
+                {
+                  alert = "HttpProbeFailed";
+                  expr = ''probe_success{job="blackbox-http"} == 0'';
+                  for = "15m";
+                  labels.severity = "critical";
+                  annotations.summary = "HTTP probe failed for {{ $labels.instance }}";
+                }
+              ];
+            }
           ];
         })
       ];
@@ -308,20 +337,17 @@ in
           static_configs = [{
             targets = tlsTargets;
           }];
-          relabel_configs = [
-            {
-              source_labels = [ "__address__" ];
-              target_label = "__param_target";
-            }
-            {
-              source_labels = [ "__param_target" ];
-              target_label = "instance";
-            }
-            {
-              target_label = "__address__";
-              replacement = "127.0.0.1:${toString config.services.prometheus.exporters.blackbox.port}";
-            }
-          ];
+          relabel_configs = blackboxRelabelConfigs;
+        }
+        {
+          job_name = "blackbox-http";
+          scrape_interval = "60s";
+          metrics_path = "/probe";
+          params.module = [ "http_2xx" ];
+          static_configs = [{
+            targets = httpTargets;
+          }];
+          relabel_configs = blackboxRelabelConfigs;
         }
       ];
     };

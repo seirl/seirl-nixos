@@ -36,7 +36,7 @@
     let
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
-      mkDns = system: nixpkgs.legacyPackages.${system}.callPackage ./dns.nix { inherit (self) fleet; };
+      mkDns = system: nixpkgs.legacyPackages.${system}.callPackage ./infra/dns.nix { inherit (self) fleet; };
     in
     rec {
       overlays.default = final: prev: import ./pkgs {
@@ -52,7 +52,7 @@
         }
       );
 
-      fleet = import ./fleet.nix;
+      fleet = import ./infra/fleet.nix;
 
       # Colmena hive output
       colmena =
