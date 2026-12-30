@@ -254,6 +254,13 @@ def main() -> None:
     p_status.add_argument("flavor", nargs="?", default=None)
 
     args = parser.parse_args()
+    # Skip ~/.ssh/config and /etc/ssh/ssh_config (whose /nix/store targets appear
+    # owned by nobody inside unprivileged bwrap sandboxes like Moonshine).
+    os.environ.setdefault(
+        "GIT_SSH_COMMAND",
+        "ssh -F /dev/null -o AddKeysToAgent=yes -o ConnectTimeout=60 -o ServerAliveInterval=15",
+    )
+
     if args.mode == "gui":
         if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
             die("--gui requires DISPLAY or WAYLAND_DISPLAY to be set.")
