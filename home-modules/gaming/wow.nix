@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ... }:
+{ config, osConfig ? { }, pkgs, lib, ... }:
 
 let
   cfg = config.my.home.gaming;
@@ -75,14 +75,8 @@ let
 in
 {
   config = lib.mkIf cfg.enable {
-    sops.secrets."instawow/access_tokens" = {
-      path = "${config.xdg.configHome}/instawow/access_tokens.json";
-    };
-    sops.secrets."instawow/tsm_credentials" = {
-      path = (
-        "${config.xdg.configHome}/instawow/plugins/instawow_tsm/credentials.json"
-      );
-    };
+    home.file."${config.xdg.configHome}/instawow/plugins/instawow_tsm/credentials.json".source =
+      config.lib.file.mkOutOfStoreSymlink osConfig.sops.secrets."instawow/tsm_credentials".path;
     programs.instawow = {
       enable = true;
       package = (pkgs.instawow.override {
@@ -171,14 +165,11 @@ in
           "tsm:tradeskillmaster_apphelper"
         ];
       };
-      credsPath = config.sops.secrets."instawow/access_tokens".path;
+      credsPath = osConfig.sops.secrets."instawow/access_tokens".path;
     };
 
     systemd.user.services.instawow-tsm = {
-      Unit = {
-        Description = "Instawow TSM updater service";
-        After = [ "sops-nix.service" ];
-      };
+      Unit.Description = "Instawow TSM updater service";
       Install.WantedBy = [ "default.target" ];
       Service = {
         ExecStart = "${lib.getExe config.programs.instawow.package} -v plugins tsm run";

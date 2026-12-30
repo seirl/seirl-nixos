@@ -29,6 +29,19 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # Decrypt instawow secrets at the system level (/run/secrets/...) instead of
+    # Home Manager's /run/user/<uid>/secrets.d, which Moonshine's bwrap sandbox hides.
+    sops.secrets."instawow/access_tokens" = {
+      sopsFile = ../../secrets/seirl.yaml;
+      owner = gamingCfg.user;
+      mode = "0400";
+    };
+    sops.secrets."instawow/tsm_credentials" = {
+      sopsFile = ../../secrets/seirl.yaml;
+      owner = gamingCfg.user;
+      mode = "0400";
+    };
+
     environment.systemPackages = lib.optionals config.my.roles.backup.enable [
       (pkgs.writeShellScriptBin "wow-screenshots-sync" ''
         exec ${pkgs.systemd}/bin/systemctl start backup-assets-wow-screenshots.service
