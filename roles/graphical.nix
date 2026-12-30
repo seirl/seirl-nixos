@@ -94,5 +94,8 @@ in
 
     # Enable autorandr.
     services.autorandr.enable = true;
+
+    # Wayland-capable GTK SSH askpass (replaces X11-only x11-ssh-askpass).
+    programs.ssh.askPassword = "${pkgs.openssh-askpass}/libexec/gtk-ssh-askpass";
   };
 }
