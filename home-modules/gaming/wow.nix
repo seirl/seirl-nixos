@@ -2,14 +2,35 @@
 
 let
   cfg = config.my.home.gaming;
-  umuRun = "${pkgs.umu-launcher}/bin/umu-run";
   protonPath = pkgs.proton-ge-bin.steamcompattool;
 
   wowSharedPath = "${config.xdg.dataHome}/wineprograms/World of Warcraft";
   wowWinePrefix = "${config.xdg.dataHome}/wineprefixes/wow";
   wowFlavor = "retail";
-  wowAddonDir = "${wowSharedPath}/_${wowFlavor}_/Interface/AddOns";
-  wowBackupScript = "${config.home.homeDirectory}/wow-config/sync.sh";
+  wowFlavorDir = "${wowSharedPath}/_${wowFlavor}_";
+  wowAddonDir = "${wowFlavorDir}/Interface/AddOns";
+  wowConfigDir = "${config.xdg.dataHome}/wow-config";
+  wowConfigRepo = "seirl@koin.fr:wow-config";
+
+  wowWtfSync = pkgs.symlinkJoin {
+    name = "wow-wtf-sync";
+    paths = [
+      (pkgs.writers.writePython3Bin "wow-wtf-sync" {
+        flakeIgnore = [ "E501" ];
+      } (builtins.readFile ./wow-wtf-sync.py))
+    ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      wrapProgram $out/bin/wow-wtf-sync \
+        --prefix PATH : ${lib.makeBinPath [ pkgs.git pkgs.openssh pkgs.zenity ]} \
+        --set-default SSH_ASKPASS "${pkgs.openssh-askpass}/libexec/gtk-ssh-askpass" \
+        --set-default WOW_CONFIG_DIR ${lib.escapeShellArg wowConfigDir} \
+        --set-default WOW_CONFIG_REPO ${lib.escapeShellArg wowConfigRepo} \
+        --set-default WOW_SHARED_PATH ${lib.escapeShellArg wowSharedPath} \
+        --set-default WOW_DEFAULT_FLAVOR ${lib.escapeShellArg wowFlavor}
+    '';
+    meta.mainProgram = "wow-wtf-sync";
+  };
 
   bnetSharedPath = "${config.xdg.dataHome}/wineprograms/Battle.net";
   bnetWinePrefix = "${config.xdg.dataHome}/wineprefixes/battlenet";
@@ -17,14 +38,20 @@ let
   bnetPath = "${bnetWinePrefix}/drive_c/Program Files (x86)/Battle.net";
   bnetConfig = "${bnetWinePrefix}/drive_c/users/steamuser/AppData/Roaming/Battle.net/Battle.net.config";
 
+  bnetRuntimeInputs = [
+    pkgs.bubblewrap
+    pkgs.coreutils
+    pkgs.jq
+    pkgs.umu-launcher
+  ];
+
   runBnet = exe: ''
-    set -e
     if [ ! -d "${bnetWinePrefix}/drive_c/windows" ]; then
       WINEPREFIX="${bnetWinePrefix}" \
         PROTONPATH="${protonPath}" \
         STORE="battlenet" \
         GAMEID="umu-default" \
-        ${umuRun} ""
+        umu-run ""
     fi
     mkdir -p "${bnetSharedPath}" "${wowSharedPath}" "${bnetPath}" "${bnetWowPath}" "$(dirname "${bnetConfig}")"
     # Disable CEF hardware acceleration to avoid black screens in the Battle.net UI.
@@ -32,9 +59,9 @@ let
     # to the spawned Battle.net.exe / Helper processes, so enforce the native config setting.
     # `touch` + `jq -s` creates the config if missing/empty or updates it in place.
     touch "${bnetConfig}"
-    ${pkgs.jq}/bin/jq -s '(.[0] // {}) | .Client.HardwareAcceleration = "false"' "${bnetConfig}" > "${bnetConfig}.tmp"
+    jq -s '(.[0] // {}) | .Client.HardwareAcceleration = "false"' "${bnetConfig}" > "${bnetConfig}.tmp"
     mv "${bnetConfig}.tmp" "${bnetConfig}"
-    exec ${pkgs.bubblewrap}/bin/bwrap \
+    exec bwrap \
       --dev-bind / / \
       --bind "${bnetSharedPath}" "${bnetPath}" \
       --bind "${wowSharedPath}" "${bnetWowPath}" \
@@ -43,7 +70,7 @@ let
         PROTONPATH="${protonPath}" \
         STORE="battlenet" \
         GAMEID="umu-default" \
-        ${umuRun} ${exe}
+        umu-run ${exe}
   '';
 in
 {
@@ -154,40 +181,79 @@ in
       };
       Install.WantedBy = [ "default.target" ];
       Service = {
-        ExecStart = (
-          "${config.programs.instawow.package}/bin/instawow -v plugins tsm run"
-        );
+        ExecStart = "${lib.getExe config.programs.instawow.package} -v plugins tsm run";
         Restart = "on-failure";
         RestartSec = 30;
       };
     };
 
     home.packages = [
-      (pkgs.writeShellScriptBin "wow" ''
-        set -e
-        ${wowBackupScript}
-        mkdir -p "${wowAddonDir}"
-        ${config.programs.instawow.package}/bin/instawow plugins sync \
-          || echo "Warning: instawow sync failed, launching WoW anyway" >&2
-        cleanup() {
-          ${wowBackupScript}
-        }
-        trap cleanup EXIT INT TERM
-        WINEPREFIX="${wowWinePrefix}" \
-          PROTONPATH="${protonPath}" \
-          GAMEID="0" \
-          ${umuRun} "${wowSharedPath}/_${wowFlavor}_/Wow.exe"
-      '')
+      wowWtfSync
 
-      (pkgs.writeShellScriptBin "battlenet" (runBnet ''"${bnetPath}/Battle.net Launcher.exe"''))
+      (pkgs.writeShellApplication {
+        name = "wow";
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.openssh
+          pkgs.umu-launcher
+          wowWtfSync
+          config.programs.instawow.package
+        ];
+        text = ''
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
 
-      (pkgs.writeShellScriptBin "battlenet-setup" ''
-        set -e
-        mkdir -p "${config.xdg.cacheHome}"
-        bnet_setup="${config.xdg.cacheHome}/Battle.net-Setup.exe"
-        ${pkgs.wget}/bin/wget -O "$bnet_setup" 'https://downloader.battle.net/download/getInstaller?os=win&installer=Battle.net-Setup.exe'
-        ${runBnet ''"$bnet_setup"''}
-      '')
+          started_agent=0
+          push_on_exit=0
+          cleanup() {
+            if [ "$push_on_exit" -eq 1 ]; then
+              wow-wtf-sync --gui push || true
+            fi
+            if [ "$started_agent" -eq 1 ]; then
+              ssh-agent -k >/dev/null || true
+            fi
+          }
+          trap cleanup EXIT
+
+          if [ -z "''${SSH_AUTH_SOCK:-}" ] || [ ! -S "''${SSH_AUTH_SOCK:-}" ]; then
+            user_sock="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ssh-agent"
+            if [ -S "$user_sock" ]; then
+              export SSH_AUTH_SOCK="$user_sock"
+            else
+              eval "$(ssh-agent -s)" >/dev/null
+              started_agent=1
+            fi
+          fi
+
+          wow-wtf-sync --gui pull "${wowFlavor}"
+          push_on_exit=1
+
+          mkdir -p "${wowAddonDir}"
+          instawow plugins sync \
+            || echo "Warning: instawow sync failed, launching WoW anyway" >&2
+          WINEPREFIX="${wowWinePrefix}" \
+            PROTONPATH="${protonPath}" \
+            GAMEID="0" \
+            umu-run "${wowFlavorDir}/Wow.exe"
+        '';
+      })
+
+      (pkgs.writeShellApplication {
+        name = "battlenet";
+        runtimeInputs = bnetRuntimeInputs;
+        text = runBnet ''"${bnetPath}/Battle.net Launcher.exe"'';
+      })
+
+      (pkgs.writeShellApplication {
+        name = "battlenet-setup";
+        runtimeInputs = bnetRuntimeInputs ++ [ pkgs.wget ];
+        text = ''
+          mkdir -p "${config.xdg.cacheHome}"
+          bnet_setup="${config.xdg.cacheHome}/Battle.net-Setup.exe"
+          wget -O "$bnet_setup" 'https://downloader.battle.net/download/getInstaller?os=win&installer=Battle.net-Setup.exe'
+          ${runBnet ''"$bnet_setup"''}
+        '';
+      })
     ];
   };
 }
