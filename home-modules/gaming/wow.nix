@@ -60,12 +60,89 @@ in
       enable = true;
       package = (pkgs.instawow.override {
         plugins = [
+          pkgs.instawowPlugins.sync
           pkgs.instawowPlugins.tsm
         ];
       });
       profiles.__default__ = {
         gameFlavor = wowFlavor;
         addonDir = wowAddonDir;
+        addons = [
+          "curse:all-the-things"
+          "curse:angleur"
+          "curse:angry-keystones"
+          "curse:announce-interrupts"
+          "curse:bank-stack"
+          "curse:battle_pet_breedid"
+          "curse:better-bags"
+          "curse:betterbags-boe-boa"
+          "curse:betterbags-dragonfligh-reputation-insignia"
+          "curse:betterbags-hearthstones"
+          "curse:better-fishing"
+          "curse:blizzard-nameplates-threat"
+          "curse:bug-grabber"
+          "curse:bugsack"
+          "curse:cancel-pet-fight"
+          "curse:can-i-mog-it"
+          "curse:collectionshop"
+          "curse:dbm-vanilla"
+          "curse:deadly-boss-mods"
+          "curse:deadly-boss-mods-cataclysm-mods"
+          "curse:deadly-boss-mods-dbm-bfa"
+          "curse:deadly-boss-mods-dbm-legion"
+          "curse:deadly-boss-mods-mop"
+          "curse:deadly-boss-mods-wod"
+          "curse:deadly-boss-mods-wotlk"
+          "curse:details"
+          "curse:fishingbuddy#any_release_type"
+          "curse:garrisoncommander"
+          "curse:groupfinderflags"
+          "curse:gtfo"
+          "curse:handynotes"
+          "curse:handynotes-battle-for-azeroth"
+          "curse:handynotes-dragonflight"
+          "curse:handynotes_higherdimensional"
+          "curse:handynotes-scourge-invasion-of-shadowlands"
+          "curse:handynotes-shadowlands"
+          "curse:handynotes-timeless-isle"
+          "curse:hidingbar"
+          "curse:instance-achievement-tracker"
+          "curse:itemlinklevel"
+          "curse:legion-remix-helper"
+          "curse:ls-toasts"
+          "curse:master-plan"
+          "curse:method-raid-tools"
+          "curse:minimap-alert"
+          "curse:mythic-dungeon-tools"
+          "curse:narcissus"
+          "curse:omni-cc"
+          "curse:orderhallcommander"
+          "curse:paste"
+          "curse:persolootroll"
+          "curse:pet-battle-scripts"
+          "curse:pettracker"
+          "curse:plumber"
+          "curse:quest-automation"
+          "curse:raiderio"
+          "curse:rarescanner"
+          "curse:rare-share"
+          "curse:rarity"
+          "curse:rematch"
+          "curse:rematch-tsmpetvalues"
+          "curse:saved_instances"
+          "curse:simple-armory"
+          "curse:simulationcraft"
+          "curse:tomtom"
+          "curse:ultrasquirt"
+          "curse:vendor"
+          "curse:venture-plan"
+          "curse:war-plan"
+          "curse:weakauras-2"
+          "curse:world-quest-tracker"
+          "curse:wqachievements"
+          "tsm:tradeskillmaster"
+          "tsm:tradeskillmaster_apphelper"
+        ];
       };
       credsPath = config.sops.secrets."instawow/access_tokens".path;
     };
@@ -89,6 +166,9 @@ in
       (pkgs.writeShellScriptBin "wow" ''
         set -e
         ${wowBackupScript}
+        mkdir -p "${wowAddonDir}"
+        ${config.programs.instawow.package}/bin/instawow plugins sync \
+          || echo "Warning: instawow sync failed, launching WoW anyway" >&2
         cleanup() {
           ${wowBackupScript}
         }

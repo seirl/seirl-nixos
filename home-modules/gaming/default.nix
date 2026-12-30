@@ -5,6 +5,7 @@ let
 in
 {
   imports = [
+    ./instawow.nix
     ./wow.nix
   ];
 
