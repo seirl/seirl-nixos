@@ -11,6 +11,7 @@ rec {
     megazygor = pkgs.callPackage ./instawow/plugins/megazygor.nix {
       inherit instawow;
     };
+    sync = pkgs.callPackage ./instawow/plugins/sync.nix { inherit instawow; };
     tsm = pkgs.callPackage ./instawow/plugins/tsm.nix { inherit instawow; };
   };
   moonlight-web-stream-bin = pkgs.callPackage ./moonlight-web-stream-bin.nix { };
