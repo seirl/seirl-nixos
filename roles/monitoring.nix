@@ -23,6 +23,9 @@ let
 
   monitoredHosts = lib.attrNames (lib.filterAttrs (_: h: h.monitored or false) fleet.hosts);
 
+  withSmartDeviceInfo = expr: "(${expr}) * on(instance, device) group_left(model_name, serial_number) smartctl_device";
+  smartDeviceDesc = "{{ $labels.device }} ({{ $labels.model_name }}, S/N {{ $labels.serial_number }})";
+
   nodeExporterDashboard = pkgs.fetchurl {
     name = "node-exporter-full.json";
     url = "https://grafana.com/api/dashboards/1860/revisions/46/download";
@@ -366,45 +369,45 @@ in
               rules = [
                 {
                   alert = "SmartStatusFailed";
-                  expr = "smartctl_device_smart_status == 0";
+                  expr = withSmartDeviceInfo "smartctl_device_smart_status == 0";
                   for = "5m";
                   labels.severity = "critical";
-                  annotations.summary = "SMART health check failed for {{ $labels.device }} on {{ $labels.instance }}";
+                  annotations.summary = "SMART health check failed for ${smartDeviceDesc} on {{ $labels.instance }}";
                 }
                 {
                   alert = "SmartCriticalWarning";
-                  expr = "smartctl_device_critical_warning > 0";
+                  expr = withSmartDeviceInfo "smartctl_device_critical_warning > 0";
                   for = "5m";
                   labels.severity = "critical";
-                  annotations.summary = "NVMe critical warning for {{ $labels.device }} on {{ $labels.instance }}";
+                  annotations.summary = "NVMe critical warning for ${smartDeviceDesc} on {{ $labels.instance }}";
                 }
                 {
                   alert = "SmartMediaErrors";
-                  expr = "increase(smartctl_device_media_errors[1h]) > 0";
+                  expr = withSmartDeviceInfo "increase(smartctl_device_media_errors[1h]) > 0";
                   for = "0m";
                   labels.severity = "warning";
-                  annotations.summary = "NVMe media errors increasing for {{ $labels.device }} on {{ $labels.instance }}";
+                  annotations.summary = "NVMe media errors increasing for ${smartDeviceDesc} on {{ $labels.instance }}";
                 }
                 {
                   alert = "SmartAvailableSpareLow";
-                  expr = "smartctl_device_available_spare < smartctl_device_available_spare_threshold";
+                  expr = withSmartDeviceInfo "smartctl_device_available_spare < smartctl_device_available_spare_threshold";
                   for = "15m";
                   labels.severity = "critical";
-                  annotations.summary = "NVMe available spare ({{ $value }}%) below threshold for {{ $labels.device }} on {{ $labels.instance }}";
+                  annotations.summary = "NVMe available spare ({{ $value }}%) below threshold for ${smartDeviceDesc} on {{ $labels.instance }}";
                 }
                 {
                   alert = "SmartSataBadSectors";
-                  expr = ''smartctl_device_attribute{attribute_name=~"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable", attribute_value_type="raw"} > 0'';
+                  expr = withSmartDeviceInfo ''smartctl_device_attribute{attribute_name=~"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable", attribute_value_type="raw"} > 0'';
                   for = "15m";
                   labels.severity = "warning";
-                  annotations.summary = "SMART {{ $labels.attribute_name }} = {{ $value }} for {{ $labels.device }} on {{ $labels.instance }}";
+                  annotations.summary = "SMART {{ $labels.attribute_name }} = {{ $value }} for ${smartDeviceDesc} on {{ $labels.instance }}";
                 }
                 {
                   alert = "SmartHighTemperature";
-                  expr = ''smartctl_device_temperature{temperature_type="current"} > 70'';
+                  expr = withSmartDeviceInfo ''smartctl_device_temperature{temperature_type="current"} > 70'';
                   for = "15m";
                   labels.severity = "warning";
-                  annotations.summary = "High drive temperature ({{ $value }}°C) for {{ $labels.device }} on {{ $labels.instance }}";
+                  annotations.summary = "High drive temperature ({{ $value }}°C) for ${smartDeviceDesc} on {{ $labels.instance }}";
                 }
               ];
             }
