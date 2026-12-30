@@ -127,6 +127,25 @@ def prompt_divergence(mode: str, upstream: str, ahead: int, behind: int) -> str:
         print("Please enter r, l, or a.", file=sys.stderr)
 
 
+def reconcile_divergence(mode: str, branch: str, upstream: str, ahead: int, behind: int) -> None:
+    choice = prompt_divergence(mode, upstream, ahead, behind)
+    ts = datetime.now().strftime("%Y%m%d-%H%M%S")
+    if choice == "r":
+        backup_ref = f"refs/backups/local-{socket.gethostname()}-{ts}"
+        git("update-ref", backup_ref, "HEAD")
+        git("reset", "--hard", upstream)
+        print(f"Saved previous local HEAD to {backup_ref} and reset to {upstream}.")
+    elif choice == "l":
+        backup_ref = f"refs/backups/remote-{ts}"
+        git("update-ref", backup_ref, upstream)
+        if git("push", "--force-with-lease", "origin", branch, check=False).returncode != 0:
+            die(f"git push --force-with-lease failed; resolve manually in {REPO}.")
+        print(f"Saved previous {upstream} to {backup_ref} and force-pushed local HEAD.")
+    else:
+        print("Aborted.", file=sys.stderr)
+        raise SystemExit(1)
+
+
 def cmd_pull(flavor: str, mode: str) -> None:
     if mode != "gui" and not sys.stdin.isatty():
         die("CLI mode requires a TTY for conflict prompts; run in a terminal or pass --gui.")
@@ -153,27 +172,12 @@ def cmd_pull(flavor: str, mode: str) -> None:
     elif behind == 0:
         print(f"Local WTF is {ahead} commit(s) ahead of {upstream}; keeping local state.")
     else:
-        choice = prompt_divergence(mode, upstream, ahead, behind)
-        ts = datetime.now().strftime("%Y%m%d-%H%M%S")
-        if choice == "r":
-            backup_ref = f"refs/backups/local-{socket.gethostname()}-{ts}"
-            git("update-ref", backup_ref, "HEAD")
-            git("reset", "--hard", upstream)
-            print(f"Saved previous local HEAD to {backup_ref} and reset to {upstream}.")
-        elif choice == "l":
-            backup_ref = f"refs/backups/remote-{ts}"
-            git("update-ref", backup_ref, upstream)
-            if git("push", "--force-with-lease", "origin", branch, check=False).returncode != 0:
-                die(f"git push --force-with-lease failed; resolve manually in {REPO}.")
-            print(f"Saved previous {upstream} to {backup_ref} and force-pushed local HEAD.")
-        else:
-            print("Aborted.", file=sys.stderr)
-            raise SystemExit(1)
+        reconcile_divergence(mode, branch, upstream, ahead, behind)
 
     ensure_symlink(flavor)
 
 
-def cmd_push() -> None:
+def cmd_push(mode: str) -> None:
     if not (REPO / ".git").is_dir():
         die(f"{REPO} is not initialized; run 'wow-wtf-sync pull' first.")
 
@@ -185,9 +189,25 @@ def cmd_push() -> None:
         print("WTF has no new changes to push.")
         return
 
-    if git("push", "origin", branch, check=False).returncode != 0:
-        print(f"Warning: git push failed; changes are committed locally in {REPO}.", file=sys.stderr)
+    if git("push", "origin", branch, check=False).returncode == 0:
+        return
+
+    if git("fetch", "origin", check=False).returncode != 0:
+        print(f"Warning: git push failed (offline?); changes are committed locally in {REPO}.", file=sys.stderr)
         raise SystemExit(1)
+
+    ahead, behind = map(int, git_out("rev-list", "--left-right", "--count", f"HEAD...{upstream}").split())
+    if ahead == 0 and behind > 0:
+        git("merge", "--ff-only", upstream)
+        return
+    if behind > 0:
+        if mode != "gui" and not sys.stdin.isatty():
+            die(f"WTF diverged and stdin is not a TTY; changes are committed locally in {REPO}. Run in a terminal or pass --gui.")
+        reconcile_divergence(mode, branch, upstream, ahead, behind)
+        return
+
+    print(f"Warning: git push failed; changes are committed locally in {REPO}.", file=sys.stderr)
+    raise SystemExit(1)
 
 
 def cmd_status(flavor: str | None) -> None:
@@ -242,7 +262,7 @@ def main() -> None:
     if args.cmd == "pull":
         cmd_pull(args.flavor, args.mode)
     elif args.cmd == "push":
-        cmd_push()
+        cmd_push(args.mode)
     elif args.cmd == "status":
         cmd_status(args.flavor)
 
