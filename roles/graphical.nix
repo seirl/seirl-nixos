@@ -94,6 +94,13 @@ in
 
     # Enable autorandr.
     services.autorandr.enable = true;
+    # Upstream autorandr sets StartLimitBurst=1 / StartLimitIntervalSec=5 as a
+    # crude debounce, which marks the unit failed (start-limit-hit) on normal
+    # bursts of DRM udev events.
+    systemd.services.autorandr = {
+      startLimitIntervalSec = lib.mkForce 10;
+      startLimitBurst = lib.mkForce 10;
+    };
 
     # Wayland-capable GTK SSH askpass (replaces X11-only x11-ssh-askpass).
     programs.ssh.askPassword = "${pkgs.openssh-askpass}/libexec/gtk-ssh-askpass";
