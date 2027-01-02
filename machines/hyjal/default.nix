@@ -8,6 +8,13 @@
 
   system.stateVersion = "22.11";
 
+  boot.loader.grub.enable = true;
+  boot.loader.grub.device = "/dev/vda";
+
+  time.timeZone = "UTC";
+
+  services.qemuGuest.enable = true;
+
   my.roles.vpn-peer.enable = true;
 
   my.roles.nginx.enable = true;
@@ -87,9 +94,4 @@
       '';
     };
   };
-
-  boot.loader.grub.enable = true;
-  boot.loader.grub.device = "/dev/vda";
-
-  time.timeZone = "UTC";
 }
